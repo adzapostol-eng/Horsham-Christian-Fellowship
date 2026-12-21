@@ -75,7 +75,7 @@ Set it up:
 3. In Stripe, Developers, Webhooks, add an endpoint `https://your-site/api/stripe/webhook` listening for: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `charge.refunded`.
 4. Copy that endpoint's signing secret (starts `whsec_`) into the environment variable `STRIPE_WEBHOOK_SECRET`, then redeploy.
 
-Funds, suggested amounts, currency and a thank-you message are edited in the admin under **Giving**, which also shows totals, a monthly chart, gifts by fund, recent gifts and a CSV export. Until Stripe is connected you can paste an existing https giving link there and the Give page will send people to it; with neither, the Give link is hidden.
+Funds, suggested amounts, currency and a thank-you message are edited in the admin under **Giving**, which also shows totals, a monthly chart, gifts by fund, recent gifts and a CSV export. To use your own giving service instead (Tithe.ly, PayPal, Planning Center, etc.), paste its https link under **Giving**, set "Giving method" to your own link, and the Give page will send donors there, even if Stripe is connected. The link is also the fallback when Stripe is not connected; with neither, the Give link is hidden. Gifts made through an outside link are not counted in the admin totals.
 
 Gifts are recorded only from Stripe's signed webhooks (duplicates are ignored, refunds are marked). Receipts, tax statements and Stripe fees are handled in your Stripe account; check your local rules on giving receipts. `STRIPE_API_BASE` exists only for automated tests.
 
