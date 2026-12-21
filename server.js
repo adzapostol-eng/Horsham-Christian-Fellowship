@@ -131,12 +131,32 @@ function publicSite() {
   };
 }
 const regCount = e => (e.regs || []).reduce((n, r) => n + (Number(r.n) || 1), 0);
+// Dates on which an event happens between two dates (inclusive). A repeating event has a rule: weekly or monthly, until a date.
+function occurrences(e, from, to) {
+  if (!e.repeat) return e.date >= from && e.date <= to ? [e.date] : [];
+  const until = e.repeatUntil && e.repeatUntil < to ? e.repeatUntil : to, out = [];
+  const [y0, m0, day0] = e.date.split('-').map(Number);
+  for (let n = 0; n < 800; n++) {
+    let d;
+    if (e.repeat === 'weekly') d = addDays(e.date, 7 * n);
+    else { // monthly: same day each month, or the last day of shorter months; counted from the start date each time
+      const first = new Date(y0, m0 - 1 + n, 1), last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      d = localDate(new Date(first.getFullYear(), first.getMonth(), Math.min(day0, last)));
+    }
+    if (d > until) break;
+    if (d >= from) out.push(d);
+  }
+  return out;
+}
+
 function publicEvents() {
-  const t = localDate();
-  return docs.all('events').filter(e => e.public && e.title && e.date >= t).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 40).map(e => ({
-    id: e.id, title: e.title, date: e.date, start: e.start || '', end: e.end || '', location: e.location || '', description: e.description || '',
-    register: !!e.reg, spots: e.capacity > 0 ? Math.max(0, e.capacity - regCount(e)) : null
-  }));
+  const t = localDate(), to = addDays(t, 120);
+  return docs.all('events').filter(e => e.public && e.title && (e.repeat || e.date >= t))
+    .flatMap(e => occurrences(e, t, to).map(date => ({
+      id: e.id, title: e.title, date, start: e.start || '', end: e.end || '', location: e.location || '', description: e.description || '',
+      repeat: e.repeat || '', register: !!e.reg && !e.repeat, spots: e.capacity > 0 && !e.repeat ? Math.max(0, e.capacity - regCount(e)) : null
+    })))
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 60);
 }
 function publicOpportunities() {
   const units = new Map(docs.all('units').map(u => [u.id, u]));

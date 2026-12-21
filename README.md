@@ -200,3 +200,7 @@ Open **Edit website**. The preview shows the public site, with a bar at the top.
 ## Favicons
 
 Uploading a logo under **Edit website → Logo and banner** creates the full set of browser and home-screen icons automatically: 16 and 32 pixel tab icons, `/favicon.ico`, and the 192 and 512 pixel app icons (including the Apple touch icon). Each is the square church icon on the church's colour.
+
+## Recurring events
+
+In **Events**, set **Repeats** to *Every week* or *Every month* and choose a **Repeat until** date. The website lists each upcoming date (up to about four months ahead) and shows "Every Tuesday" or "Every month". Monthly events keep their day (a 31st falls on the last day of shorter months). Repeating events don't take online sign-ups, since each date would need its own spaces; use a one-off event for those.
