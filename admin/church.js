@@ -391,34 +391,68 @@ V.groups = {
 const EV = { when: 'upcoming' };
 const regN = e => (e.regs || []).reduce((n, r) => n + (+r.n || 1), 0);
 // Sign-up can't be used with a repeating event: greys out the box while a repeat is chosen.
-function syncEventReg() { const r = document.querySelector('dialog #ev-rep'), c = document.querySelector('dialog input[name=reg]'), n = document.getElementById('regNote'); if (!r || !c) return; const rep = !!r.value; if (n) n.textContent = rep ? '(each date keeps its own sign-ups)' : ''; }
+function syncEventReg() { const r = document.querySelector('dialog #ev-rep'); if (!r) return; const rep = r.value; const days = document.getElementById('evDaysRow'), until = document.getElementById('evUntilRow'); if (days) days.hidden = rep !== 'weekly'; if (until) until.hidden = !rep; }
 document.addEventListener('change', e => { if (e.target && e.target.id === 'ev-rep') syncEventReg(); });
 function openEvent(id) {
-  const isNew = !id, e0 = isNew ? { id: uid('e'), title: '', date: today(), start: '10:00', end: '', location: '', description: '', capacity: 0, public: true, reg: true, regs: [] } : S.events.get(id);
+  const isNew = !id, e0 = isNew ? { id: uid('e'), title: '', date: today(), start: '10:00', end: '', location: '', description: '', capacity: 0, public: true, reg: true, regs: [], allDay: false, endDate: '', repeat: '', days: [], repeatUntil: '' } : S.events.get(id);
   if (!e0) return;
-  const regList = ev => (ev.regs || []).map(r => `<div class="ciRow"><div><b>${esc(r.name)}</b>${+r.n > 1 ? ` <span class="muted">+${r.n - 1}</span>` : ''}${r.d ? ` <span class="chip">${esc(fmtDay(r.d))}</span>` : ''}<br><small class="muted">${esc(r.email)} ${esc(r.phone || '')}</small></div><div style="display:flex;gap:6px;align-items:center"><label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" data-came="${esc(r.id)}" ${r.came ? 'checked' : ''}>Came</label><button type="button" class="btn s g" data-rm="${esc(r.id)}">Remove</button></div></div>`).join('') || '<p class="muted" style="margin:0">Nobody has signed up yet.</p>';
+  const regList = ev => (ev.regs || []).map(r => `<div class="ciRow"><div><b>${esc(r.name)}</b>${+r.n > 1 ? ` <span class="muted">+${r.n - 1}</span>` : ''}${r.d ? ` <span class="chip">${esc(fmtDay(r.d))}</span>` : ''}<br><small class="muted">${esc(r.email)} ${esc(r.phone || '')}</small></div>`).join('');
   let pic = e0.image || '';
+  const wd = e0.date ? new Date(...e0.date.split('-').map((x, k) => k === 1 ? +x - 1 : +x)).getDay() : 1;
+  const days = (e0.days && e0.days.length ? e0.days : [wd]).map(Number);
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const tab = (k, t, on) => `<button type="button" class="btn s ${on ? '' : 'g'}" data-evtab="${k}" aria-pressed="${on}">${t}</button>`;
+  const sw = (name, label, on) => `<label style="display:flex;flex-direction:row;gap:10px;align-items:center;justify-content:flex-start"><input type="checkbox" name="${name}" style="width:20px;height:20px;min-height:0;padding:0;flex:none;margin:0" ${on ? 'checked' : ''}> ${label}</label>`;
   openDlg(isNew ? 'New event' : e0.title, `
-   <label>Title<input name="title" required value="${esc(e0.title)}"></label>
-   <div><div style="font-weight:600;font-size:14px;margin-bottom:6px">Picture <span class="muted" style="font-weight:500">optional, shown at the top of the event on the website</span></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div id="evPicBox" style="width:160px;height:72px;border-radius:10px;background:#f3eee9;display:grid;place-items:center;overflow:hidden">${pic ? `<img src="${esc(pic)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted" style="font-size:13px">No picture</span>'}</div><label class="btn s" style="cursor:pointer;margin:0">Upload<input type="file" accept="image/png,image/jpeg,image/webp" id="evPic" hidden></label><button type="button" class="btn s g" id="evPicX" ${pic ? '' : 'hidden'}>Remove</button></div></div>
-   <div class="two"><label>Date<input type="date" name="date" required value="${esc(e0.date)}"></label><label>Where<input name="location" value="${esc(e0.location)}"></label></div>
-   <div class="two"><label>Starts<input type="time" name="start" value="${esc(e0.start)}"></label><label>Ends<input type="time" name="end" value="${esc(e0.end)}"></label></div>
-   <div class="two" style="margin-bottom:0"><label>Repeats<select name="repeat" id="ev-rep"><option value="" ${!e0.repeat ? 'selected' : ''}>Does not repeat</option><option value="weekly" ${e0.repeat === 'weekly' ? 'selected' : ''}>Every week (same day)</option><option value="monthly" ${e0.repeat === 'monthly' ? 'selected' : ''}>Every month (same date)</option></select></label><label>Repeat until <span class="muted" style="font-weight:500">the last date it happens</span><input type="date" name="repeatUntil" value="${esc(e0.repeatUntil || '')}"></label></div>
-   <label>Details<textarea name="description" rows="3">${esc(e0.description)}</textarea></label>
-   <label>Spaces <span class="muted" style="font-weight:500">0 means unlimited</span><input type="number" name="capacity" min="0" value="${+e0.capacity || 0}"></label>
-   <label style="display:flex;flex-direction:row;gap:10px;align-items:center;justify-content:flex-start"><input type="checkbox" name="public" style="width:20px;height:20px;min-height:0;padding:0;flex:none;margin:0" ${e0.public ? 'checked' : ''}> Show on the website</label>
-   <label style="display:flex;flex-direction:row;gap:10px;align-items:center;justify-content:flex-start"><input type="checkbox" name="reg" style="width:20px;height:20px;min-height:0;padding:0;flex:none;margin:0" ${e0.reg ? 'checked' : ''}> Let people sign up online <span id="regNote" class="muted" style="font-weight:500"></span></label>
-   ${isNew ? '' : `<div><div class="bar" style="justify-content:space-between;margin-bottom:6px"><div style="font-weight:600;font-size:14px">Sign-ups <span class="muted" id="rCount" style="font-weight:500"></span></div><div class="bar"><button type="button" class="btn s" id="rAdd">Add person</button><button type="button" class="btn s" id="rExp">Export</button></div></div><div id="rList">${regList(e0)}</div></div>`}`,
+   <div class="bar" style="margin-bottom:12px">${tab('det', 'Details', true)}${tab('reg', 'Registration', false)}</div>
+   <div id="panDet">
+    <label>Title<input name="title" required value="${esc(e0.title)}"></label>
+    <div class="two"><label>Date<input type="date" name="date" required value="${esc(e0.date)}"></label><label>Where<input name="location" value="${esc(e0.location)}"></label></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 12px">
+     ${sw('allDay', 'All day event', e0.allDay)}
+     ${sw('multi', 'Multi-day event', !!e0.endDate)}
+    </div>
+    <div class="two"><label>From<input type="time" name="start" value="${esc(e0.start)}"></label><label>To<input type="time" name="end" value="${esc(e0.end)}"></label></div>
+    <div id="evEndRow" ${e0.endDate ? '' : 'hidden'}><label>Last day<input type="date" name="endDate" value="${esc(e0.endDate || '')}"></label></div>
+    <fieldset style="border:1px solid #e5e0da;border-radius:12px;padding:12px;margin:14px 0 0"><legend style="font-weight:600;font-size:14px;padding:0 6px">Recurring</legend>
+     <div class="two"><label>Repeats<select name="repeat" id="ev-rep"><option value="" ${!e0.repeat ? 'selected' : ''}>Does not repeat</option><option value="weekly" ${e0.repeat === 'weekly' ? 'selected' : ''}>Weekly</option><option value="monthly" ${e0.repeat === 'monthly' ? 'selected' : ''}>Monthly (same date)</option></select></label>
+     <div id="evDaysRow"><div style="font-weight:600;font-size:14px;margin-bottom:6px">Every</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${DAYS.map((d, k) => `<label style="display:flex;flex-direction:row;gap:8px;align-items:center;font-weight:500"><input type="checkbox" name="days" value="${k}" style="width:18px;height:18px;min-height:0;padding:0;margin:0" ${days.includes(k) ? 'checked' : ''}> ${d}</label>`).join('')}</div></div></div>
+     <div id="evUntilRow" style="margin-top:10px"><div style="font-weight:600;font-size:14px;margin-bottom:6px">Ends</div><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><label style="font-weight:500"><input type="radio" name="endType" value="never" ${e0.repeatUntil ? '' : 'checked'}> Never</label><label style="font-weight:500"><input type="radio" name="endType" value="on" ${e0.repeatUntil ? 'checked' : ''}> On <input type="date" name="repeatUntil" value="${esc(e0.repeatUntil || '')}" style="width:auto;margin-left:6px"></label></div></div>
+    </fieldset>
+    <div style="margin-top:14px"><div style="font-weight:600;font-size:14px;margin-bottom:6px">Picture <span class="muted" style="font-weight:500">optional, shown at the top of the event on the website</span></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div id="evPicBox" style="width:160px;height:72px;border-radius:10px;background:#f3eee9;display:grid;place-items:center;overflow:hidden">${pic ? `<img src="${esc(pic)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted" style="font-size:13px">No picture</span>'}</div><label class="btn s" style="cursor:pointer;margin:0">Upload<input type="file" accept="image/png,image/jpeg,image/webp" id="evPic" hidden></label><button type="button" class="btn s g" id="evPicX" ${pic ? '' : 'hidden'}>Remove</button></div></div>
+    <label style="margin-top:14px">Description<textarea name="description" rows="4">${esc(e0.description)}</textarea></label>
+    <div style="margin-top:10px">${sw('public', 'Show on the website', e0.public)}</div>
+   </div>
+   <div id="panReg" hidden>
+    <div style="display:grid;gap:12px">
+     ${sw('reg', 'Let people sign up online', e0.reg)}
+     <label>Spaces <span class="muted" style="font-weight:500">for each date. 0 means unlimited</span><input type="number" name="capacity" min="0" value="${+e0.capacity || 0}"></label>
+     <p class="muted" id="regNote" style="margin:0;font-size:14px"></p>
+    </div>
+    ${isNew ? '<p class="muted">Save the event first to see its sign-ups.</p>' : `<div style="margin-top:16px"><div class="bar" style="justify-content:space-between;margin-bottom:6px"><div style="font-weight:600;font-size:14px">Sign-ups <span class="muted" id="rCount" style="font-weight:500"></span></div><div class="bar"><button type="button" class="btn s" id="rAdd">+ Add person</button><button type="button" class="btn s" id="rExp">Export CSV</button></div></div><div class="ulist" id="rList"></div></div>`}
+   </div>`,
    { ok: isNew ? 'Create event' : 'Save', left: isNew ? '' : '<button type="button" class="btn d left" id="eDel">Delete</button><button type="button" class="btn left" id="eMsg">Message sign-ups</button>',
-     onOk: fd => { const cur = S.events.get(e0.id) || e0; put('events', { ...cur, image: pic, title: fd.get('title').trim(), date: fd.get('date'), start: fd.get('start'), end: fd.get('end'), location: fd.get('location').trim(), description: fd.get('description').trim(), capacity: Math.max(0, +fd.get('capacity') || 0), public: fd.get('public') === 'on', reg: fd.get('reg') === 'on', repeat: ['weekly', 'monthly'].includes(fd.get('repeat')) ? fd.get('repeat') : '', repeatUntil: fd.get('repeat') && /^\d{4}-\d{2}-\d{2}$/.test(fd.get('repeatUntil') || '') ? fd.get('repeatUntil') : '' }); } });
-  if (isNew) return;
+     onOk: fd => {
+       const cur = S.events.get(e0.id) || e0, rep = ['weekly', 'monthly'].includes(fd.get('repeat')) ? fd.get('repeat') : '';
+       const allDay = fd.get('allDay') === 'on', dOk = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+       put('events', { ...cur, image: pic, title: fd.get('title').trim(), date: fd.get('date'), start: allDay ? '' : fd.get('start'), end: allDay ? '' : fd.get('end'), allDay,
+         endDate: fd.get('multi') === 'on' && dOk(fd.get('endDate')) ? fd.get('endDate') : '', location: fd.get('location').trim(), description: fd.get('description').trim(),
+         capacity: Math.max(0, +fd.get('capacity') || 0), public: fd.get('public') === 'on', reg: fd.get('reg') === 'on',
+         repeat: rep, days: rep === 'weekly' ? fd.getAll('days').map(Number).filter(n => n >= 0 && n <= 6) : [],
+         repeatUntil: rep && fd.get('endType') === 'on' && dOk(fd.get('repeatUntil')) ? fd.get('repeatUntil') : '' }); } });
+  const showTab = k => { document.getElementById('panDet').hidden = k !== 'det'; document.getElementById('panReg').hidden = k !== 'reg'; document.querySelectorAll('[data-evtab]').forEach(b => { const on = b.dataset.evtab === k; b.classList.toggle('g', !on); b.setAttribute('aria-pressed', on); }); };
+  document.querySelector('dialog').addEventListener('click', e => { const t = e.target.closest('[data-evtab]'); if (t) showTab(t.dataset.evtab); });
+  document.querySelector('dialog').addEventListener('change', e => { if (e.target.name === 'multi') document.getElementById('evEndRow').hidden = !e.target.checked; if (e.target.name === 'allDay') { document.querySelector('dialog [name=start]').disabled = e.target.checked; document.querySelector('dialog [name=end]').disabled = e.target.checked; } });
+  if (!isNew) document.querySelector('dialog [name=allDay]') && document.querySelector('dialog [name=allDay]').dispatchEvent(new Event('change'));
+  syncEventReg();
+  if (!isNew) {
   const upd = () => { const c = S.events.get(e0.id); $('#rList').innerHTML = regList(c); $('#rCount').textContent = '(' + regN(c) + (c.capacity > 0 ? ' of ' + c.capacity : '') + ')'; }; upd();
   $('#rList').onclick = ev => { const b = ev.target.closest('[data-rm]'); if (!b) return; const c = S.events.get(e0.id); put('events', { ...c, regs: c.regs.filter(r => r.id !== b.dataset.rm) }); upd(); };
   $('#rList').onchange = ev => { const b = ev.target.closest('[data-came]'); if (!b) return; const c = S.events.get(e0.id); put('events', { ...c, regs: c.regs.map(r => r.id === b.dataset.came ? { ...r, came: b.checked } : r) }); };
   $('#rAdd').onclick = () => { const c = S.events.get(e0.id); const name = prompt('Name'); if (!name) return; const email = prompt('Email (optional)') || ''; put('events', { ...c, regs: [...(c.regs || []), { id: uid('r'), name: name.trim().slice(0, 80), email: email.trim().slice(0, 120), phone: '', n: 1, at: new Date().toISOString() }] }); upd(); };
   $('#rExp').onclick = () => { const c = S.events.get(e0.id); download('signups.csv', csv([['Name', 'Email', 'Phone', 'People', 'Signed up', 'Came']].concat((c.regs || []).map(r => [r.name, r.email, r.phone, r.n || 1, r.at, r.came ? 'yes' : ''])))); };
   $('#eDel').onclick = () => { closeDlg(); undoable('Event deleted.', () => del('events', e0.id)); };
-  syncEventReg();
+  }
   const epb = () => { $('#evPicBox').innerHTML = pic ? `<img src="${esc(pic)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted" style="font-size:13px">No picture</span>'; $('#evPicX').hidden = !pic; };
   $('#evPic').onchange = e => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onerror = () => toast('That file is not a picture we can read.'); im.onload = () => {
     const sc = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc));
@@ -426,7 +460,7 @@ function openEvent(id) {
     let out = c.toDataURL('image/jpeg', 0.82); for (let q = 0.7; out.length > 240000 && q > 0.3; q -= 0.1) out = c.toDataURL('image/jpeg', q);
     if (out.length > 260000) return toast('That picture is too large. Try a smaller one.'); pic = out; epb(); }; im.src = fr.result; }; fr.readAsDataURL(f); };
   $('#evPicX').onclick = () => { pic = ''; epb(); };
-  $('#eMsg').onclick = () => { MSG.aud = 'event:' + e0.id; closeDlg(); location.hash = '#messages'; };
+  if (!isNew) $('#eMsg').onclick = () => { MSG.aud = 'event:' + e0.id; closeDlg(); location.hash = '#messages'; };
 }
 V.events = {
   shell() { return `<div class="top"><div><h1>Events</h1><p>Plan events and take sign-ups on your website.</p></div><div class="bar"><select id="eWhen" style="width:auto"><option value="upcoming">Upcoming</option><option value="past">Past</option></select><button type="button" class="btn p" id="eAdd">New event</button></div></div><div id="body"></div>`; },

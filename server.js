@@ -138,6 +138,11 @@ const countOn = (e, date) => regsOn(e, date).reduce((n, r) => n + (Number(r.n) |
 function occurrences(e, from, to) {
   if (!e.repeat) return e.date >= from && e.date <= to ? [e.date] : [];
   const until = e.repeatUntil && e.repeatUntil < to ? e.repeatUntil : to, out = [];
+  if (e.repeat === 'weekly' && Array.isArray(e.days) && e.days.length) { // weekly on chosen days of the week
+    const want = new Set(e.days.map(Number));
+    for (let i = 0; i <= 800; i++) { const d = addDays(e.date, i); if (d > until) break; const [y, m, dd] = d.split('-').map(Number); if (want.has(new Date(y, m - 1, dd).getDay()) && d >= from) out.push(d); }
+    return out;
+  }
   const [y0, m0, day0] = e.date.split('-').map(Number);
   for (let n = 0; n < 800; n++) {
     let d;
@@ -157,7 +162,7 @@ function publicEvents() {
   return docs.all('events').filter(e => e.public && e.title && (e.repeat || e.date >= t))
     .flatMap(e => occurrences(e, t, to).map(date => ({
       id: e.id, title: e.title, date, start: e.start || '', end: e.end || '', location: e.location || '', description: e.description || '', image: unitImage(e),
-      repeat: e.repeat || '', register: !!e.reg, spots: e.capacity > 0 ? Math.max(0, e.capacity - countOn(e, date)) : null
+      repeat: e.repeat || '', days: Array.isArray(e.days) ? e.days : [], allDay: !!e.allDay, endDate: e.endDate || '', register: !!e.reg, spots: e.capacity > 0 ? Math.max(0, e.capacity - countOn(e, date)) : null
     })))
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 60);
 }

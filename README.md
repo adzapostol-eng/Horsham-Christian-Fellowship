@@ -209,3 +209,7 @@ In **Events**, set **Repeats** to *Every week* or *Every month* and choose a **R
 
 - **Events page banner:** **Edit website → Logo and banner → Events page banner** sets a picture used only at the top of the Events page. The site-wide banner stays on the other pages.
 - **Event pictures:** in an event's form, **Picture** adds an optional photo shown at the top of that event on the Events page. Pictures are shrunk automatically.
+
+## Event form
+
+The event form now has two tabs. **Details** has the title, date, where, all-day and multi-day options, start and end times, a **Recurring** section (weekly on chosen days of the week, or monthly, and an end date or *Never*), a picture and a description. **Registration** has the sign-up switch and the spaces for each date, plus the sign-up list when you edit an existing event.
