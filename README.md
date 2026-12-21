@@ -64,6 +64,21 @@ The admin has an **Analytics** page with two tabs and a date range (7 days to 12
 
 Website counting is first-party and anonymous. It sets no cookies, stores no IP addresses and sends nothing to other companies. A visitor is a hash that changes every day, so nobody can be followed across days. Visitors who send Do Not Track or Global Privacy Control, and obvious bots, are not counted. Visit records older than 13 months are deleted automatically. To see where a link's visitors come from, add `?utm_source=newsletter` to it.
 
+## Online giving
+
+The public site has a **Give** page (one-time or monthly, preset or custom amount, choose a fund). Payment happens on Stripe's own checkout page, so card details never touch your server.
+
+Set it up:
+
+1. Create a free Stripe account at stripe.com and copy your **secret key** (Developers, API keys).
+2. In Render, add the environment variables `STRIPE_SECRET_KEY` (starts `sk_`) and `PUBLIC_URL` (e.g. `https://your-site.onrender.com`).
+3. In Stripe, Developers, Webhooks, add an endpoint `https://your-site/api/stripe/webhook` listening for: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `charge.refunded`.
+4. Copy that endpoint's signing secret (starts `whsec_`) into the environment variable `STRIPE_WEBHOOK_SECRET`, then redeploy.
+
+Funds, suggested amounts, currency and a thank-you message are edited in the admin under **Giving**, which also shows totals, a monthly chart, gifts by fund, recent gifts and a CSV export. Until Stripe is connected you can paste an existing https giving link there and the Give page will send people to it; with neither, the Give link is hidden.
+
+Gifts are recorded only from Stripe's signed webhooks (duplicates are ignored, refunds are marked). Receipts, tax statements and Stripe fees are handled in your Stripe account; check your local rules on giving receipts. `STRIPE_API_BASE` exists only for automated tests.
+
 ## Security notes
 
 - Passwords are hashed with scrypt. Sessions are HttpOnly, SameSite cookies that last 30 days.

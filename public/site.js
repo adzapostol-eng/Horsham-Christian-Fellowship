@@ -17,7 +17,7 @@ const refSource = () => {
 };
 const track = type => { try { fetch('/api/public/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, type, ref: refSource() }), keepalive: true }).catch(() => {}); } catch {} };
 
-let SITE = {}, MINS = [], OPS = [];
+let SITE = {}, MINS = [], OPS = [], GIV = { mode: 'none' };
 const byId = id => MINS.find(m => m.id === id);
 const kids = id => MINS.filter(m => (m.parentId || null) === (id || null)).sort((a, b) => a.name.localeCompare(b.name));
 const desc = id => [id, ...kids(id).flatMap(k => desc(k.id))];
@@ -26,10 +26,10 @@ const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean
 
 /* ---------- chrome ---------- */
 function chrome() {
-  const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ['/#visit', 'Plan a visit', 'visit']];
-  $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/">${LOGO}<span>${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === 'serve' ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
+  const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit']];
+  $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/">${LOGO}<span>${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === (GIV.mode !== 'none' ? 'give' : 'serve') ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
   const contact = [SITE.address && esc(SITE.address).replace(/\n/g, ', '), SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`].filter(Boolean);
-  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · <a href="/#visit">Plan a visit</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
+  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
 }
 
 /* ---------- shared pieces ---------- */
@@ -121,13 +121,48 @@ R.ministries = () => {
   const node = (m, d) => { const k = kids(m.id), o = openIn(m.id); return `<div class="node" style="padding-left:${d * 22}px"><div><b>${esc(m.name)}</b><span class="kind">${m.kind === 'group' ? 'Group' : 'Ministry'}</span>${m.description ? `<p>${esc(m.description)}</p>` : ''}</div><div class="acts">${o ? `<a class="link" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s o" data-int="${esc(m.id)}">I'm interested</button></div></div>${k.map(x => node(x, d + 1)).join('')}`; };
   $('#tree').innerHTML = kids(null).map(m => { const o = openIn(m.id); return `<section class="top" style="--c:${esc(m.color)}" id="m-${esc(m.id)}"><div class="hd"><div><h2 style="font-size:30px">${esc(m.name)}</h2>${m.description ? `<p>${esc(m.description)}</p>` : ''}</div><div style="display:flex;gap:10px;flex-wrap:wrap">${o ? `<a class="btn s" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s" data-int="${esc(m.id)}">I'm interested</button></div></div>${kids(m.id).length ? `<div class="kids">${kids(m.id).map(k => node(k, 0)).join('')}</div>` : ''}</section>`; }).join('') || '<div class="empty">Ministries will appear here soon.</div>';
 };
+R.give = () => {
+  const q = new URLSearchParams(location.search), box = $('#giveBox');
+  const banner = q.get('thanks') ? '<p class="gbanner ok">Thank you for your generosity! Your gift has been received. Stripe will email you a receipt if you gave your email address.</p>' : q.get('cancelled') ? '<p class="gbanner">No problem. Nothing was charged. You can give whenever you are ready.</p>' : '';
+  if (GIV.mode === 'link' && /^https:\/\//.test(GIV.link)) { box.innerHTML = `${banner}<p style="margin-top:0">${esc(GIV.note || 'Thank you for supporting our church family. Giving is handled securely on our giving partner\'s website.')}</p><a class="btn" href="${esc(GIV.link)}" rel="noopener">Give online</a>`; return; }
+  if (GIV.mode !== 'stripe') { box.innerHTML = `${banner}<div class="empty">Online giving is not set up yet. Please ask a member of our team how to give.</div>`; return; }
+  const money = n => new Intl.NumberFormat(undefined, { style: 'currency', currency: GIV.currency.toUpperCase(), maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
+  const S = { monthly: false, amount: GIV.amounts[1] || GIV.amounts[0], custom: '' };
+  box.innerHTML = `${banner}<form id="gf" novalidate>
+   <div class="freq" role="group" aria-label="How often"><button type="button" data-f="once" aria-pressed="true">Give once</button><button type="button" data-f="monthly" aria-pressed="false">Monthly</button></div>
+   <div class="amts" role="group" aria-label="Amount">${GIV.amounts.map(a => `<button type="button" data-a="${a}" aria-pressed="false">${money(a)}</button>`).join('')}<label class="cust"><span class="sr">Other amount</span><input id="g-custom" inputmode="decimal" placeholder="Other amount" autocomplete="off"></label></div>
+   <label>Fund<select id="g-fund">${GIV.funds.map(f => `<option>${esc(f)}</option>`).join('')}</select></label>
+   <label>Email for your receipt <span class="note" style="display:inline">optional</span><input type="email" id="g-email" maxlength="120" autocomplete="email"></label>
+   <p class="msg bad" id="g-msg" role="alert"></p>
+   <button type="submit" class="btn" id="g-go"></button>
+   <p class="note">${esc(GIV.note || 'You will finish on Stripe\'s secure payment page. We never see or store your card details.')}</p></form>`;
+  const amt = () => (S.custom !== '' ? Number(S.custom) : S.amount), go = $('#g-go');
+  const paint = () => {
+    box.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.f === 'monthly') === S.monthly)));
+    box.querySelectorAll('[data-a]').forEach(b => b.setAttribute('aria-pressed', String(S.custom === '' && Number(b.dataset.a) === S.amount)));
+    const a = amt(); go.textContent = a >= 1 ? `Give ${money(a)}${S.monthly ? ' every month' : ''}` : 'Give';
+  };
+  box.addEventListener('click', e => { const f = e.target.closest('[data-f]'), a = e.target.closest('[data-a]'); if (f) S.monthly = f.dataset.f === 'monthly'; if (a) { S.amount = Number(a.dataset.a); S.custom = ''; $('#g-custom').value = ''; } if (f || a) paint(); });
+  $('#g-custom').addEventListener('input', e => { S.custom = e.target.value.replace(/[^\d.]/g, ''); paint(); });
+  $('#gf').addEventListener('submit', async e => {
+    e.preventDefault(); const msg = $('#g-msg'); msg.textContent = '';
+    const a = amt(); if (!(a >= 1 && a <= 100000)) { msg.textContent = 'Please enter an amount between 1 and 100,000.'; return; }
+    go.disabled = true; track('give_start');
+    try {
+      const d = await post('/api/public/give', { amount: a, fund: $('#g-fund').value, recurring: S.monthly, email: $('#g-email').value });
+      if (!/^https:\/\//.test(d.url || '')) throw new Error('Something went wrong. Please try again.');
+      location.href = d.url;
+    } catch (err) { msg.textContent = err.message; go.disabled = false; }
+  });
+  paint();
+};
 R.notfound = () => {};
 
 async function refreshOps() { try { OPS = await (await fetch('/api/public/opportunities')).json(); R[page]?.(); } catch {} }
 (async () => {
   try {
     const [s, o] = await Promise.all([fetch('/api/public/site').then(r => r.json()), fetch('/api/public/opportunities').then(r => r.json())]);
-    SITE = s.site; MINS = s.ministries; OPS = o;
+    SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV;
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
     chrome(); R[page]?.();
     if (page !== 'notfound') track();

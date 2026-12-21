@@ -131,3 +131,18 @@ textarea{min-height:90px;resize:vertical}
 .done svg{margin:0 auto 10px;display:block}
 .note{font-size:14px;color:var(--mute);margin:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* giving */
+.gbox{max-width:620px;margin:0 auto}
+.gbox form{display:grid;gap:18px}
+.freq{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
+.freq button{border:0;background:none;min-height:50px;font-weight:800;cursor:pointer}
+.freq button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.amts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.amts button{min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-weight:800;font-size:19px;cursor:pointer}
+.amts button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#fff}
+.amts .cust{grid-column:1/-1}
+.sr{position:absolute;left:-9999px}
+.gbanner{padding:14px 16px;border-radius:14px;background:var(--panel);font-weight:700;margin:0 0 20px}
+.gbanner.ok{background:light-dark(#e2f4ea,#13301f);color:light-dark(#1d7a4f,#6fd3a1)}
+#g-go{min-height:56px;font-size:18px;width:100%}
