@@ -91,7 +91,7 @@ function unitColor(units, id) { let u = units.get(id), g = 0; while (u && g++ < 
 const IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const brandImg = kind => { const b = docs.get('settings', 'brand') || {}, d = b[kind]; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? { d, v: String(b.v || '') } : null; };
 // Photos for the home page sections, one settings document per section (key "homepic-<name>").
-const HOME_PICS = ['mission', 'partner'];
+const HOME_PICS = ['mission', 'partner', 'team1', 'team2', 'team3', 'team4', 'life1', 'life2', 'life3', 'life4'];
 const homePic = key => { const d = (docs.get('settings', 'homepic-' + key) || {}).d; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? d : null; };
 function sendBrand(req, res, kind) {
   const img = brandImg(kind); if (!img) return send(res, 404, { error: 'No image' });
