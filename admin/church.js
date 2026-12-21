@@ -2,6 +2,7 @@
 // Loaded after app.js, which shares its helpers through window.APP.
 {
 const A = window.APP;
+A.openMember = (id, preset) => openMember(id, preset);
 const { $, esc, uid, iso, parse, addDays, today, fmtDay, fmtTime, S, put, del, api, toast, openDlg, confirmDlg, closeDlg, undoable, stat, csv, download, paint, V, queueOp, uname, descIds, BK } = A;
 
 const STATUS_BASE = { member: 'Member', regular: 'Regular attender', visitor: 'Visitor', child: 'Child', inactive: 'Inactive' };

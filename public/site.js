@@ -134,7 +134,7 @@ R.home = () => {
   $('#hName').textContent = SITE.name; $('#hTag').textContent = SITE.tagline || '';
   $('#times').innerHTML = lines(SITE.services).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join('');
   $('#opsHome').innerHTML = OPS.length ? OPS.slice(0, 6).map(opCard).join('') : '<div class="empty">Every shift is covered right now. Tell us where you would like to help and we will be in touch.</div>';
-  $('#minsHome').innerHTML = kids(null).map(m => `<article class="min" style="--c:${esc(m.color)}"><h3>${esc(m.name)}</h3>${m.description ? `<p>${esc(m.description)}</p>` : ''}${kids(m.id).length ? `<div class="chips">${kids(m.id).map(k => `<span class="chip">${esc(k.name)}</span>`).join('')}</div>` : ''}<button type="button" class="btn s" data-int="${esc(m.id)}">I'm interested</button></article>`).join('') || '<p>Ministries will appear here soon.</p>';
+  $('#minsHome').innerHTML = kids(null).map(m => `<article class="min" style="--c:${esc(m.color)}"><h3 data-edit-unit="${esc(m.id)}">${esc(m.name)}</h3>${m.description ? `<p>${esc(m.description)}</p>` : ''}${kids(m.id).length ? `<div class="chips">${kids(m.id).map(k => `<span class="chip">${esc(k.name)}</span>`).join('')}</div>` : ''}<button type="button" class="btn s" data-int="${esc(m.id)}">I'm interested</button></article>`).join('') || '<p>Ministries will appear here soon.</p>';
   $('#about').textContent = SITE.about || '';
   $('#vTimes').textContent = lines(SITE.services).join('\n') || 'Service times coming soon';
   const dl = [['Where', SITE.address], ['Email', SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, true], ['Phone', SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`, true]].filter(x => x[1]);
@@ -156,8 +156,8 @@ R.serve = () => {
   sel.onchange = draw; q.oninput = draw; draw();
 };
 R.ministries = () => {
-  const node = (m, d) => { const k = kids(m.id), o = openIn(m.id); return `<div class="node" style="padding-left:${d * 22}px">${m.image ? `<img class="unit-thumb" src="${esc(m.image)}" alt="">` : ''}<div><b>${esc(m.name)}</b><span class="kind">${m.kind === 'group' ? 'Group' : 'Ministry'}</span>${m.description ? `<p>${esc(m.description)}</p>` : ''}${contactLink(m.contact, m.name)}</div><div class="acts">${o ? `<a class="link" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s o" data-int="${esc(m.id)}">I'm interested</button></div></div>${k.map(x => node(x, d + 1)).join('')}`; };
-  $('#tree').innerHTML = kids(null).map(m => { const o = openIn(m.id); return `<section class="top" style="--c:${esc(m.color)}" id="m-${esc(m.id)}">${m.image ? `<img class="unit-pic" src="${esc(m.image)}" alt="">` : ''}<div class="hd"><div><h2 style="font-size:30px">${esc(m.name)}</h2>${m.description ? `<p>${esc(m.description)}</p>` : ''}${contactLink(m.contact, m.name)}</div><div style="display:flex;gap:10px;flex-wrap:wrap">${o ? `<a class="btn s" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s" data-int="${esc(m.id)}">I'm interested</button></div></div>${kids(m.id).length ? `<div class="kids">${kids(m.id).map(k => node(k, 0)).join('')}</div>` : ''}</section>`; }).join('') || '<div class="empty">Ministries will appear here soon.</div>';
+  const node = (m, d) => { const k = kids(m.id), o = openIn(m.id); return `<div class="node" style="padding-left:${d * 22}px">${m.image ? `<img class="unit-thumb" src="${esc(m.image)}" alt="">` : ''}<div><b data-edit-unit="${esc(m.id)}">${esc(m.name)}</b><span class="kind">${m.kind === 'group' ? 'Group' : 'Ministry'}</span>${m.description ? `<p>${esc(m.description)}</p>` : ''}${contactLink(m.contact, m.name)}</div><div class="acts">${o ? `<a class="link" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s o" data-int="${esc(m.id)}">I'm interested</button></div></div>${k.map(x => node(x, d + 1)).join('')}`; };
+  $('#tree').innerHTML = kids(null).map(m => { const o = openIn(m.id); return `<section class="top" style="--c:${esc(m.color)}" id="m-${esc(m.id)}">${m.image ? `<img class="unit-pic" src="${esc(m.image)}" alt="">` : ''}<div class="hd"><div><h2 style="font-size:30px" data-edit-unit="${esc(m.id)}">${esc(m.name)}</h2>${m.description ? `<p>${esc(m.description)}</p>` : ''}${contactLink(m.contact, m.name)}</div><div style="display:flex;gap:10px;flex-wrap:wrap">${o ? `<a class="btn s" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s" data-int="${esc(m.id)}">I'm interested</button></div></div>${kids(m.id).length ? `<div class="kids">${kids(m.id).map(k => node(k, 0)).join('')}</div>` : ''}</section>`; }).join('') || '<div class="empty">Ministries will appear here soon.</div>';
 };
 R.give = () => {
   const box = $('#giveBox');
@@ -195,7 +195,7 @@ R.team = async () => {
     let staff = false;
     try { const me = await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json(); staff = !!(me.user && ['owner', 'admin', 'pastor'].includes(me.user.role)); } catch {}
     const addTile = staff ? '<a class="tm tmadd" href="/admin?addteam=1#team"><span class="tmav" aria-hidden="true" style="background:transparent;color:inherit;border:2px dashed currentColor">+</span><h3>Add more</h3><p class="meta" style="margin:0;text-align:center">Only you can see this because you are signed in as staff.</p></a>' : '';
-    box.innerHTML = list.length || staff ? `<div class="teamgrid">${list.map(m => `<article class="tm">${m.photo ? `<img src="${esc(m.photo)}" alt="Photo of ${esc(m.name)}" width="120" height="120">` : `<span class="tmav" aria-hidden="true">${esc(ini(m.name))}</span>`}<h3>${esc(m.name)}</h3>${m.title ? `<p class="meta" style="margin:0 0 8px">${esc(m.title)}</p>` : ''}${m.bio ? `<p style="white-space:pre-wrap;margin:0">${esc(m.bio)}</p>` : ''}</article>`).join('')}${addTile}</div>` : '<div class="empty">Our team will be introduced here soon.</div>';
+    box.innerHTML = list.length || staff ? `<div class="teamgrid">${list.map(m => `<article class="tm">${m.photo ? `<img src="${esc(m.photo)}" alt="Photo of ${esc(m.name)}" width="120" height="120">` : `<span class="tmav" aria-hidden="true">${esc(ini(m.name))}</span>`}<h3 data-edit-member="${esc(m.id)}">${esc(m.name)}</h3>${m.title ? `<p class="meta" style="margin:0 0 8px">${esc(m.title)}</p>` : ''}${m.bio ? `<p style="white-space:pre-wrap;margin:0">${esc(m.bio)}</p>` : ''}</article>`).join('')}${addTile}</div>` : '<div class="empty">Our team will be introduced here soon.</div>';
   } catch { box.innerHTML = '<div class="empty">We could not load this page. Please refresh.</div>'; }
 };
 const mePost = async (path, body) => {
@@ -282,6 +282,11 @@ function editField(k) {
     setTimeout(() => { const f = window.parent.document.getElementById('wsFrame'); if (f) f.src = f.src; }, 700);
   } });
 }
+// After a staff dialog in the admin closes, redraw the preview so the change shows.
+function reloadWhenClosed() {
+  const d = window.parent.document.querySelector('dialog'); if (!d) return;
+  d.addEventListener('close', () => { const f = window.parent.document.getElementById('wsFrame'); if (f) f.src = f.src; }, { once: true });
+}
 function staffBar() {
   if (!STAFF) return;
   document.body.classList.add('editing');
@@ -291,8 +296,12 @@ function staffBar() {
   document.body.prepend(bar);
   bar.onclick = e => { const b = e.target.closest('[data-manage]'); if (b) window.parent.location.hash = b.dataset.manage; };
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-edit]'); if (!t || t.closest('#editBar')) return;
-    e.preventDefault(); e.stopPropagation(); editField(t.dataset.edit);
+    if (e.target.closest('#editBar')) return;
+    const t = e.target.closest('[data-edit],[data-edit-unit],[data-edit-member]'); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    if (t.dataset.edit) return editField(t.dataset.edit);
+    if (t.dataset.editUnit) { const u = STAFF.S.units.get(t.dataset.editUnit); if (u) { reloadWhenClosed(); STAFF.unitForm(u); } return; }
+    if (t.dataset.editMember) { reloadWhenClosed(); STAFF.openMember(t.dataset.editMember, { team: true }); }
   }, true);
 }
 }

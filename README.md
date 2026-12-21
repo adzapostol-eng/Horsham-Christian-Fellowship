@@ -192,3 +192,4 @@ In a ministry's edit form, **Banner or logo** lets you upload a picture (shrunk 
 ## Editing the website live
 
 Open **Edit website**. The preview shows the public site, with a bar at the top. Staff can click any highlighted text (church name, tagline, about us, service times, address) to change it in a box, and the change is saved for everyone straight away. The bar's **Manage … →** button opens the matching admin section, such as Our team, Ministries, Events, Groups or Giving. Visitors never see this.
+- In the **Edit website** preview you can also click a **ministry name** (on the home page or the Ministries page) to edit that ministry, and a **team member's name** on Our team to edit them. The preview refreshes when you close the box.
