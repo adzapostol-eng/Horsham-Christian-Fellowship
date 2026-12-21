@@ -68,8 +68,9 @@ Website counting is first-party and anonymous. It sets no cookies, stores no IP 
 
 The public site has a **Give** page, and the admin has a **Giving** page. Nothing here uses a payment company or any online service: the site never handles card details.
 
-- **Show how to give:** in **Giving**, set "Giving method" to "Bank, cheque or in person" and write your instructions (the offering at services, a cheque address, bank transfer details, who to ask). Optionally add a **Bank or payment link** with button text, such as your bank's online payment page, and it shows as a button under the text.
-- **One link instead:** choose "One link to my own giving service" and paste a link; the Give page then shows a single "Give online" button.
+- **Giving method:** in **Giving**, choose **In person** or **By bank**. The Give page shows only the one you choose.
+  - *In person:* write how to give (the offering at services, where to hand in cash or a cheque, who to ask).
+  - *By bank:* write your bank details (account name, number, reference to use). Optionally add a **Bank or payment link** and button text, such as your bank's online payment page, and it shows as a button under the details.
 - **Keep your own records:** use **Record a gift** for cash, cheque and bank-transfer gifts (amount, date, fund, optional donor name and email, note). They count in the totals, monthly chart, by-fund bars and CSV export, and can be deleted.
 - Funds and currency are set in the same page. If nothing is written, the Give link is hidden.
 

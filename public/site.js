@@ -123,9 +123,9 @@ R.ministries = () => {
 };
 R.give = () => {
   const box = $('#giveBox');
-  if (GIV.mode === 'link' && /^https:\/\//.test(GIV.link)) { box.innerHTML = `<p style="margin-top:0">${esc(GIV.note || 'Thank you for supporting our church family.')}</p><a class="btn" href="${esc(GIV.link)}" rel="noopener">Give online</a>`; return; }
-  if (GIV.mode === 'info') { box.innerHTML = `<p style="margin-top:0">${esc(GIV.note || 'Thank you for supporting our church family. Here is how you can give:')}</p>${GIV.info ? `<div class="gbox" style="white-space:pre-wrap;line-height:1.7">${esc(GIV.info)}</div>` : ''}${/^https:\/\//.test(GIV.bankLink || '') ? `<p><a class="btn" href="${esc(GIV.bankLink)}" rel="noopener">${esc(GIV.bankLabel || 'Give through my bank')}</a></p>` : ''}`; return; }
-  box.innerHTML = '<div class="empty">Please ask a member of our team how to give.</div>';
+  if (GIV.mode === 'none') { box.innerHTML = '<div class="empty">Please ask a member of our team how to give.</div>'; return; }
+  const lead = GIV.mode === 'bank' ? 'Thank you for supporting our church family. You can give by bank:' : 'Thank you for supporting our church family. You can give in person:';
+  box.innerHTML = `<p style="margin-top:0">${esc(GIV.note || lead)}</p>${GIV.info ? `<div class="gbox" style="white-space:pre-wrap;line-height:1.7">${esc(GIV.info)}</div>` : ''}${GIV.mode === 'bank' && /^https:\/\//.test(GIV.bankLink || '') ? `<p><a class="btn" href="${esc(GIV.bankLink)}" rel="noopener">${esc(GIV.bankLabel || 'Give through my bank')}</a></p>` : ''}`;
 };
 R.notfound = () => {};
 
