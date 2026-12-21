@@ -310,3 +310,7 @@ body[data-page=home] .empty{background:#f6f3f1;color:#5b6478}
 .vbox > *{position:relative}
 .vsch{font-size:15px;color:#9ca3af}
 .wedit{position:absolute;top:12px;right:12px;z-index:2;border:0;border-radius:999px;background:#e85d1a;color:#fff;font-weight:800;padding:8px 14px;cursor:pointer}
+
+/* ---- header logo: keep the church name on one line ---- */
+.logo{white-space:nowrap;min-width:0}
+.logo > span, .logo > b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
