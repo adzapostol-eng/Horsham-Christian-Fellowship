@@ -81,7 +81,9 @@ Gifts are recorded only from Stripe's signed webhooks (duplicates are ignored, r
 
 ### Giving without any online service
 
-If you don't use Stripe or any other online service, nothing needs connecting. In **Giving**, set "Giving method" to "No online giving", write how people can give (the offering at services, a cheque address, bank transfer details, who to ask) and save. The Give page shows that text. Nothing is charged or tracked online, and the Giving totals stay empty.
+If you don't use Stripe or any other online service, nothing needs connecting. In **Giving**, set "Giving method" to "No online giving", write how people can give (the offering at services, a cheque address, bank transfer details, who to ask) and save. The Give page shows that text. Nothing is charged or tracked online.
+
+To give people somewhere to click, add a **Bank or payment link** (your bank's online payment page, for instance) and button text; it shows as a button under your instructions. To keep your own records, use **Record a gift** on the Giving page for cash, cheque and bank-transfer gifts (amount, date, fund, optional donor name and email, note). They count in the totals, chart and CSV export, and gifts you recorded by hand can be deleted. Gifts from Stripe cannot be deleted.
 
 ## Security notes
 

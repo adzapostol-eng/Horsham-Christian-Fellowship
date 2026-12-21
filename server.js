@@ -227,6 +227,14 @@ async function api(req, res, url) {
     const days = Math.min(365, Math.max(7, parseInt(url.searchParams.get('days'), 10) || 90));
     return send(res, 200, giving.report(days, url.searchParams.get('all') === '1'));
   }
+  if (p === '/api/admin/giving/gift' && m === 'POST') {
+    giving.addManual(await readJson(req, 5000));
+    return send(res, 200, { ok: true });
+  }
+  if (p.startsWith('/api/admin/giving/gift/') && m === 'DELETE') {
+    giving.removeManual(decodeURIComponent(p.slice('/api/admin/giving/gift/'.length)));
+    return send(res, 200, { ok: true });
+  }
   if (p === '/api/admin/analytics' && m === 'GET') {
     const days = Math.min(365, Math.max(7, parseInt(url.searchParams.get('days'), 10) || 30));
     return send(res, 200, { serving: analytics.serving(days), web: analytics.web(days) });
