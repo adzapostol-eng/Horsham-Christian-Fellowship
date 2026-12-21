@@ -1,0 +1,12 @@
+{
+  "name": "flock-church-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Public church website with volunteer scheduling and a ministries admin. No dependencies.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "seed": "node --no-warnings scripts/seed.js"
+  },
+  "engines": { "node": ">=22.5" }
+}

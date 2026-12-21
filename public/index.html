@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome</title>
+<meta name="description" content="Worship times, ministries and ways to serve at our church.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-page="home">
+<header id="hd"><div class="wrap"><a class="logo" href="/">Home</a></div></header>
+<main>
+<section class="hero">
+  <div class="wrap">
+    <h1 id="hName">Welcome</h1>
+    <p class="lede" id="hTag"></p>
+    <div class="times" id="times"></div>
+    <div class="acts"><a class="btn" href="#visit">Plan a visit</a><a class="btn o" href="/serve">Find a place to serve</a></div>
+  </div>
+  <svg class="scene" viewBox="0 0 1440 420" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <defs>
+      <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff4d6" stop-opacity=".95"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></radialGradient>
+      <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ec9a7f"/><stop offset="1" stop-color="#d9786a"/></linearGradient>
+      <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8405a"/><stop offset="1" stop-color="#7d2440"/></linearGradient>
+    </defs>
+    <circle cx="1150" cy="150" r="190" fill="url(#glow)"/>
+    <circle cx="1150" cy="150" r="70" fill="#fff0cf"/>
+    <path d="M1260 80l10 6 10-6M1300 60l8 5 8-5M1220 110l7 4 7-4" stroke="#7d2440" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M0 270C200 225 380 245 560 262C760 282 900 222 1100 236C1250 246 1350 214 1440 222V420H0Z" fill="url(#far)"/>
+    <path d="M0 330C240 290 480 300 700 318C900 336 1010 300 1440 308V420H0Z" fill="url(#mid)"/>
+    <path d="M0 380C260 350 520 352 760 338C930 326 1010 300 1120 294C1260 288 1360 296 1440 300V420H0Z" fill="#3d0f22"/>
+    <path d="M1072 298C1040 330 960 360 880 420" stroke="#f7b78a" stroke-opacity=".55" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <g>
+      <rect x="1030" y="226" width="150" height="72" fill="#5a1830"/>
+      <rect x="1146" y="226" width="34" height="72" fill="#000" opacity=".22"/>
+      <path d="M1020 230L1105 174L1190 230Z" fill="#2a0816"/>
+      <path d="M1020 230L1105 174L1105 182L1032 230Z" fill="#7d2440"/>
+      <rect x="1048" y="148" width="44" height="150" fill="#6b2038"/>
+      <rect x="1078" y="148" width="14" height="150" fill="#000" opacity=".2"/>
+      <path d="M1042 150L1070 88L1098 150Z" fill="#2a0816"/>
+      <path d="M1042 150L1070 88L1070 96L1050 150Z" fill="#7d2440"/>
+      <path d="M1070 62V88M1061 72H1079" stroke="#ffc978" stroke-width="4" stroke-linecap="round"/>
+      <path d="M1063 196a7 7 0 0 1 14 0v14h-14z" fill="#ffc978"/>
+      <path d="M1058 298v-28a12 12 0 0 1 24 0v28z" fill="#ffd58a"/>
+      <path d="M1108 268v-18a7 7 0 0 1 14 0v18z M1132 268v-18a7 7 0 0 1 14 0v18z M1156 268v-18a7 7 0 0 1 14 0v18z" fill="#ffc978"/>
+    </g>
+    <g fill="#24070f">
+      <rect x="966" y="292" width="6" height="16"/><circle cx="969" cy="282" r="24"/>
+      <rect x="1000" y="288" width="5" height="12"/><circle cx="1002" cy="280" r="16"/>
+      <rect x="1238" y="284" width="6" height="16"/><circle cx="1241" cy="270" r="26"/>
+      <rect x="1282" y="290" width="5" height="12"/><circle cx="1284" cy="282" r="17"/>
+    </g>
+  </svg>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="head"><div><h2>Serve this week</h2><p class="lede">Open spots on our teams right now. Pick one and a leader will confirm with you.</p></div><a class="btn o" href="/serve">See every way to serve</a></div>
+    <div class="ops" id="opsHome"></div>
+  </div>
+</section>
+
+<section class="band dark">
+  <div class="wrap">
+    <div class="head"><div><h2>Find your people</h2><p class="lede">Every ministry has smaller teams and groups where you can belong and use your gifts.</p></div><a class="btn o" href="/ministries">Explore ministries</a></div>
+    <div class="mins" id="minsHome"></div>
+  </div>
+</section>
+
+<section class="band" id="visit">
+  <div class="wrap visit">
+    <div><h2>Plan your visit</h2><p class="lede" id="about"></p><p style="margin-top:24px"><button type="button" class="btn" data-int="">Get connected</button></p></div>
+    <div class="card"><dl><div><dt>Gatherings</dt><dd class="big" id="vTimes"></dd></div><div id="vInfo" style="display:grid;gap:14px"></div></dl></div>
+  </div>
+</section>
+</main>
+<footer id="ft"></footer>
+<script src="/assets/site.js"></script>
+</body>
+</html>

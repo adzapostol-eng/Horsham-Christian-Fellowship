@@ -1,0 +1,254 @@
+// Flock: public church website + volunteer scheduling admin, in one small Node server.
+// No third-party packages: node:http for the web, node:sqlite for storage.
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { docs, users, sessions } = require('./lib/db');
+
+const PORT = Number(process.env.PORT) || 3000;
+const ROOT = __dirname;
+const COOKIE = 'flock_sid';
+const ADMIN_COLS = new Set(['units', 'people', 'slots', 'settings']);
+
+/* ---------- small helpers ---------- */
+const pad = n => String(n).padStart(2, '0');
+const localDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return localDate(new Date(y, m - 1, d + n)); };
+const clean = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const uid = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
+const SECURITY = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'X-Frame-Options': 'DENY'
+};
+
+function send(res, status, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  res.writeHead(status, { ...SECURITY, 'Content-Type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+function serveFile(res, file, status = 200) {
+  fs.readFile(file, (err, buf) => {
+    if (err) return send(res, 404, 'Not found');
+    const ext = path.extname(file);
+    res.writeHead(status, { ...SECURITY, 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300' });
+    res.end(buf);
+  });
+}
+function readJson(req, limit = 2e6) {
+  return new Promise((resolve, reject) => {
+    if (!/application\/json/.test(req.headers['content-type'] || '')) return reject(Object.assign(new Error('Expected JSON'), { status: 415 }));
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > limit) { reject(Object.assign(new Error('Too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(Object.assign(new Error('Bad JSON'), { status: 400 })); } });
+    req.on('error', reject);
+  });
+}
+const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=').map(decodeURIComponent)).filter(a => a[0]));
+const isHttps = req => process.env.COOKIE_SECURE === '1' || req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted;
+const sessionCookie = (req, token, maxAge) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps(req) ? '; Secure' : ''}`;
+const ip = req => (process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
+
+// Simple in-memory rate limiter: `max` hits per `win` ms per key.
+const hits = new Map();
+function limited(key, max, win) {
+  const now = Date.now(), a = (hits.get(key) || []).filter(t => now - t < win);
+  a.push(now); hits.set(key, a);
+  return a.length > max;
+}
+setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 36e5)) hits.delete(k); sessions.sweep(); }, 6e5).unref();
+
+/* ---------- live updates for signed-in admins (Server-Sent Events) ---------- */
+const streams = new Set();
+function broadcast(ops, origin) {
+  const msg = `data: ${JSON.stringify({ ops, origin })}\n\n`;
+  for (const s of streams) s.write(msg);
+}
+setInterval(() => { for (const s of streams) s.write(': ping\n\n'); }, 25000).unref();
+
+/* ---------- public data (never exposes volunteers' names or contact details) ---------- */
+const live = s => (s.assigned || []).filter(a => a.st !== 'declined');
+function unitPath(units, id) { const out = []; let u = units.get(id), g = 0; while (u && g++ < 30) { out.unshift(u.name); u = units.get(u.parentId); } return out; }
+function unitColor(units, id) { let u = units.get(id), g = 0; while (u && g++ < 30) { if (u.color) return u.color; u = units.get(u.parentId); } return '#7a4a5a'; }
+function publicSite() {
+  const site = docs.site();
+  const units = docs.all('units');
+  const map = new Map(units.map(u => [u.id, u]));
+  return {
+    site: { name: site.name, tagline: site.tagline, about: site.about, services: site.services, address: site.address, email: site.email, phone: site.phone },
+    ministries: units.map(u => ({ id: u.id, name: u.name, kind: u.kind, parentId: map.has(u.parentId) ? u.parentId : null, description: u.description || '', color: unitColor(map, u.id) }))
+  };
+}
+function publicOpportunities() {
+  const units = new Map(docs.all('units').map(u => [u.id, u]));
+  const t = localDate(), end = addDays(t, 60);
+  return docs.all('slots')
+    .filter(s => s.date >= t && s.date <= end)
+    .map(s => ({ id: s.id, date: s.date, start: s.start, end: s.end || '', title: s.title, role: s.role, unitId: s.unitId, ministry: unitPath(units, s.unitId), color: unitColor(units, s.unitId), notes: s.notes || '', needed: +s.needed || 0, open: Math.max(0, (+s.needed || 0) - live(s).length) }))
+    .filter(s => s.open > 0)
+    .sort((a, b) => (a.date + a.start + a.title).localeCompare(b.date + b.start + b.title));
+}
+function findOrCreatePerson({ name, email, phone }) {
+  const people = docs.all('people');
+  let p = people.find(x => (x.email || '').toLowerCase() === email.toLowerCase());
+  if (!p) p = { id: uid('p'), name, email, phone, unitIds: [], blackouts: [], fromWeb: true, joined: new Date().toISOString() };
+  else { p = { ...p }; if (!p.phone && phone) p.phone = phone; }
+  return p;
+}
+
+/* ---------- routes ---------- */
+async function api(req, res, url) {
+  const p = url.pathname, m = req.method;
+  const token = cookies(req)[COOKIE];
+  const me = sessions.user(token);
+
+  // Public
+  if (p === '/api/public/site' && m === 'GET') return send(res, 200, publicSite());
+  if (p === '/api/public/opportunities' && m === 'GET') return send(res, 200, publicOpportunities());
+  if (p === '/api/public/signup' && m === 'POST') {
+    if (limited('pub:' + ip(req), 15, 6e5)) return send(res, 429, { error: 'Too many sign-ups from here. Please try again later.' });
+    const b = await readJson(req, 2e4);
+    const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 40);
+    if (b.website) return send(res, 200, { ok: true }); // honeypot
+    if (!name || !emailOk(email)) return send(res, 400, { error: 'Please give your name and a valid email address.' });
+    const ids = (Array.isArray(b.slotIds) ? b.slotIds : [b.slotId]).map(x => clean(x, 80)).filter(Boolean).slice(0, 10);
+    if (!ids.length) return send(res, 400, { error: 'Choose a shift to sign up for.' });
+    const t = localDate();
+    const result = docs.tx(() => {
+      const person = findOrCreatePerson({ name, email, phone });
+      const done = [], skipped = [], ops = [];
+      for (const id of ids) {
+        const s = docs.get('slots', id);
+        if (!s || s.date < t) { skipped.push({ id, why: 'This shift is no longer available.' }); continue; }
+        if ((s.assigned || []).some(a => a.p === person.id)) { skipped.push({ id, why: 'You are already signed up for this one.' }); continue; }
+        if (live(s).length >= (+s.needed || 0)) { skipped.push({ id, why: 'This shift just filled up.' }); continue; }
+        const ns = { ...s, assigned: [...(s.assigned || []), { p: person.id, st: 'pending', via: 'web', at: new Date().toISOString() }] };
+        docs.put('slots', ns); ops.push({ col: 'slots', id: ns.id, data: ns });
+        if (!(person.unitIds || []).includes(s.unitId)) person.unitIds = [...(person.unitIds || []), s.unitId];
+        done.push(id);
+      }
+      if (done.length) { docs.put('people', person); ops.push({ col: 'people', id: person.id, data: person }); }
+      return { done, skipped, ops };
+    });
+    if (result.ops.length) broadcast(result.ops, 'web');
+    return send(res, 200, { ok: true, done: result.done, skipped: result.skipped });
+  }
+  if (p === '/api/public/interest' && m === 'POST') {
+    if (limited('pub:' + ip(req), 15, 6e5)) return send(res, 429, { error: 'Too many requests from here. Please try again later.' });
+    const b = await readJson(req, 2e4);
+    if (b.website) return send(res, 200, { ok: true });
+    const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 40), message = clean(b.message, 1000);
+    if (!name || !emailOk(email)) return send(res, 400, { error: 'Please give your name and a valid email address.' });
+    const unitIds = (Array.isArray(b.unitIds) ? b.unitIds : []).map(x => clean(x, 80)).filter(id => docs.get('units', id)).slice(0, 20);
+    const person = docs.tx(() => {
+      const person = findOrCreatePerson({ name, email, phone });
+      person.unitIds = [...new Set([...(person.unitIds || []), ...unitIds])];
+      person.interest = [...(person.interest || []), { at: new Date().toISOString(), unitIds, message }].slice(-10);
+      person.fromWeb = true; person.webNew = true;
+      docs.put('people', person);
+      return person;
+    });
+    broadcast([{ col: 'people', id: person.id, data: person }], 'web');
+    return send(res, 200, { ok: true });
+  }
+
+  // Auth
+  if (p === '/api/auth/me' && m === 'GET') return send(res, 200, { user: me, needsSetup: users.count() === 0 });
+  if (p === '/api/auth/setup' && m === 'POST') {
+    if (users.count() > 0) return send(res, 403, { error: 'Setup is already done. Sign in instead.' });
+    const b = await readJson(req, 1e4);
+    const name = clean(b.name, 80), email = clean(b.email, 120);
+    if (!name || !emailOk(email) || String(b.password || '').length < 8) return send(res, 400, { error: 'Give your name, a valid email and a password of at least 8 characters.' });
+    const id = users.create(name, email, String(b.password));
+    const t = sessions.create(id);
+    return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, t, 30 * 86400) });
+  }
+  if (p === '/api/auth/login' && m === 'POST') {
+    if (limited('login:' + ip(req), 10, 9e5)) return send(res, 429, { error: 'Too many attempts. Wait 15 minutes and try again.' });
+    const b = await readJson(req, 1e4);
+    const u = users.verify(clean(b.email, 120), String(b.password || ''));
+    if (!u) return send(res, 401, { error: 'That email and password do not match.' });
+    const t = sessions.create(u.id);
+    return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, t, 30 * 86400) });
+  }
+  if (p === '/api/auth/logout' && m === 'POST') {
+    if (token) sessions.end(token);
+    return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
+  }
+
+  // Everything below needs a signed-in admin.
+  if (!p.startsWith('/api/admin/')) return send(res, 404, { error: 'Not found' });
+  if (!me) return send(res, 401, { error: 'Please sign in.' });
+  if (m !== 'GET' && req.headers['x-requested-with'] !== 'flock') return send(res, 403, { error: 'Bad request origin.' });
+
+  if (p === '/api/admin/data' && m === 'GET') {
+    return send(res, 200, { units: docs.all('units'), people: docs.all('people'), slots: docs.all('slots'), site: docs.site(), me });
+  }
+  if (p === '/api/admin/events' && m === 'GET') {
+    res.writeHead(200, { ...SECURITY, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.write('retry: 3000\n\n');
+    streams.add(res);
+    req.on('close', () => streams.delete(res));
+    return;
+  }
+  if (p === '/api/admin/bulk' && m === 'POST') {
+    const b = await readJson(req);
+    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 2000) : [];
+    for (const o of ops) {
+      if (!ADMIN_COLS.has(o.col) || typeof o.id !== 'string' || !o.id || o.id.length > 120) return send(res, 400, { error: 'Bad operation.' });
+      if (o.data != null && (typeof o.data !== 'object' || Array.isArray(o.data))) return send(res, 400, { error: 'Bad document.' });
+      if (o.data && JSON.stringify(o.data).length > 2e5) return send(res, 413, { error: 'Document too large.' });
+    }
+    const applied = docs.tx(() => ops.map(o => {
+      if (o.data) { const d = { ...o.data, id: o.id }; docs.put(o.col, d); return { col: o.col, id: o.id, data: d }; }
+      docs.del(o.col, o.id); return { col: o.col, id: o.id, data: null };
+    }));
+    broadcast(applied, clean(b.client, 60));
+    return send(res, 200, { ok: true, count: applied.length });
+  }
+  if (p === '/api/admin/users' && m === 'GET') return send(res, 200, { users: users.list(), me });
+  if (p === '/api/admin/users' && m === 'POST') {
+    const b = await readJson(req, 1e4);
+    const name = clean(b.name, 80), email = clean(b.email, 120);
+    if (!name || !emailOk(email) || String(b.password || '').length < 8) return send(res, 400, { error: 'Give a name, a valid email and a temporary password of at least 8 characters.' });
+    try { users.create(name, email, String(b.password)); } catch { return send(res, 409, { error: 'Someone already uses that email.' }); }
+    return send(res, 200, { ok: true });
+  }
+  const del = p.match(/^\/api\/admin\/users\/(\d+)$/);
+  if (del && m === 'DELETE') {
+    if (Number(del[1]) === me.id) return send(res, 400, { error: 'You cannot remove yourself.' });
+    users.remove(Number(del[1]));
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/admin/password' && m === 'POST') {
+    const b = await readJson(req, 1e4);
+    if (!users.verify(me.email, String(b.current || ''))) return send(res, 400, { error: 'Your current password is not right.' });
+    if (String(b.next || '').length < 8) return send(res, 400, { error: 'The new password needs at least 8 characters.' });
+    users.setPassword(me.id, String(b.next));
+    sessions.endForUser(me.id, token);
+    return send(res, 200, { ok: true });
+  }
+  return send(res, 404, { error: 'Not found' });
+}
+
+const PAGES = { '/': 'public/index.html', '/serve': 'public/serve.html', '/ministries': 'public/ministries.html', '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/login': 'admin/login.html' };
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
+    if (url.pathname === '/healthz') return send(res, 200, 'ok');
+    if (PAGES[url.pathname]) return serveFile(res, path.join(ROOT, PAGES[url.pathname]));
+    const m = url.pathname.match(/^\/(assets|admin)\/([\w.-]+)$/);
+    if (m) return serveFile(res, path.join(ROOT, m[1] === 'assets' ? 'public' : 'admin', m[2]));
+    return serveFile(res, path.join(ROOT, 'public', '404.html'), 404);
+  } catch (e) {
+    if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'Something went wrong.' });
+    if (!e.status) console.error(e);
+  }
+});
+server.listen(PORT, () => console.log(`Flock is running on http://localhost:${PORT}  (admin: /admin)`));
