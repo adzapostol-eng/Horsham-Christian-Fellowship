@@ -456,15 +456,28 @@ addEventListener('hashchange',route);
 function loadSample(){if(!window.flockSample){toast('Sample data is unavailable.');return}const d=window.flockSample(today());for(const c of SCHED)for(const o of d[c])put(c,o);toast('Sample church loaded.')}
 $('#logoutBtn').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST'})}catch{}location.href='/admin/login'};
 
+/* ---------- drag to reorder (mouse, touch and pen) ---------- */
+function sortable(box,onDrop){
+  box.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-grip]');if(!h||!box.contains(h))return;
+    const item=h.closest('[data-k]');if(!item)return;const par=item.parentNode;e.preventDefault();
+    item.classList.add('dragging');
+    const move=ev=>{const sibs=[...par.children].filter(x=>x!==item);let before=null;
+      for(const x of sibs){const r=x.getBoundingClientRect();if(ev.clientY<r.top+r.height/2){before=x;break}}
+      if(before?before!==item.nextSibling:item!==par.lastElementChild)par.insertBefore(item,before)};
+    const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);item.classList.remove('dragging');onDrop([...par.children].map(x=>x.dataset.k))};
+    addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)})}
+const GRIP='<span data-grip title="Drag to reorder" aria-label="Drag to reorder" role="img" style="cursor:grab;touch-action:none;padding:8px 6px;color:#999;font-size:18px;line-height:1;user-select:none">⠿</span>';
+
 /* ---------- admin menu order (saved on this device) ---------- */
 function applyNavOrder(){const nav=$('#nav');let o=[];try{o=JSON.parse(localStorage.getItem('hcf_nav')||'[]')}catch{}
   for(const v of o){const a=nav.querySelector(`a[data-v="${v}"]`);if(a)nav.append(a)}
   const rest=[...nav.querySelectorAll('a')].filter(a=>!o.includes(a.dataset.v));for(const a of rest)nav.append(a)}
 function arrangeMenu(){const nav=[...document.querySelectorAll('#nav a[data-v]')].filter(a=>!a.hidden);
   const draw=()=>{const cur=[...document.querySelectorAll('#nav a[data-v]')].filter(a=>!a.hidden);
-    $('#navList').innerHTML=cur.map((a,i)=>`<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><span style="flex:1;font-weight:600">${esc(a.textContent.trim())}</span><button type="button" class="btn s g" data-n="${a.dataset.v}" data-d="-1" ${i?'':'disabled'}>↑</button><button type="button" class="btn s g" data-n="${a.dataset.v}" data-d="1" ${i<cur.length-1?'':'disabled'}>↓</button></div>`).join('')};
+    $('#navList').innerHTML=cur.map((a,i)=>`<div data-k="${a.dataset.v}" style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eee">${GRIP}<span style="flex:1;font-weight:600">${esc(a.textContent.trim())}</span><button type="button" class="btn s g" data-n="${a.dataset.v}" data-d="-1" ${i?'':'disabled'}>↑</button><button type="button" class="btn s g" data-n="${a.dataset.v}" data-d="1" ${i<cur.length-1?'':'disabled'}>↓</button></div>`).join('')};
   openDlg('Arrange admin menu','<p class="muted" style="margin:0 0 8px">Saved on this device only.</p><div id="navList"></div><button type="button" class="btn s g" id="navReset" style="margin-top:10px">Reset</button>',{ok:'Done'});
-  draw();$('#navList').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const cur=[...document.querySelectorAll('#nav a[data-v]')],a=cur.find(x=>x.dataset.v===b.dataset.n),vis=cur.filter(x=>!x.hidden),i=vis.indexOf(a),t=vis[i+ +b.dataset.d];if(!t)return;+b.dataset.d<0?t.before(a):t.after(a);localStorage.setItem('hcf_nav',JSON.stringify([...document.querySelectorAll('#nav a[data-v]')].map(x=>x.dataset.v)));draw()};
+  draw();sortable($('#navList'),order=>{const nv=$('#nav');const vis=[...nv.querySelectorAll('a[data-v]')].filter(x=>!x.hidden);const slots=vis.map(x=>x);order.forEach((v,i)=>{const a=nv.querySelector(`a[data-v="${v}"]`);if(a)nv.append(a)});[...nv.querySelectorAll('a[data-v]')].filter(x=>x.hidden).forEach(x=>nv.append(x));localStorage.setItem('hcf_nav',JSON.stringify([...nv.querySelectorAll('a[data-v]')].map(x=>x.dataset.v)));draw()});
+  $('#navList').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const cur=[...document.querySelectorAll('#nav a[data-v]')],a=cur.find(x=>x.dataset.v===b.dataset.n),vis=cur.filter(x=>!x.hidden),i=vis.indexOf(a),t=vis[i+ +b.dataset.d];if(!t)return;+b.dataset.d<0?t.before(a):t.after(a);localStorage.setItem('hcf_nav',JSON.stringify([...document.querySelectorAll('#nav a[data-v]')].map(x=>x.dataset.v)));draw()};
   $('#navReset').onclick=()=>{localStorage.removeItem('hcf_nav');location.reload()}}
 
 /* ---------- boot ---------- */
@@ -487,6 +500,6 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 function installHelp(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),android=/Android/.test(ua);
   const steps=installEvt?'<p style="margin:0 0 12px">Add the admin to your home screen so it opens like an app.</p><button type="button" class="btn p" id="doInstall">Install app</button>':ios?'<ol style="line-height:1.8;padding-left:20px;margin:0"><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>':android?'<ol style="line-height:1.8;padding-left:20px;margin:0"><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu.</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>':'<p style="margin:0">In Chrome or Edge, click the <b>install</b> icon at the right of the address bar.</p>';
   openDlg('Install the admin app',steps,{});const b=$('#doInstall');if(b)b.onclick=async()=>{installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;closeDlg()}}
-window.APP={$,esc,uid,iso,parse,addDays,today,fmtDay,fmtTime,byName,initials,pcolor,S,put,del,api,toast,openDlg,confirmDlg,closeDlg,undoable,stat,csv,download,paint,V,queueOp,units,uname,descIds,BK,getSite:()=>SITE,setSite:o=>{SITE=o;queueOp('settings','site',SITE)}};
+window.APP={sortable,GRIP,$,esc,uid,iso,parse,addDays,today,fmtDay,fmtTime,byName,initials,pcolor,S,put,del,api,toast,openDlg,confirmDlg,closeDlg,undoable,stat,csv,download,paint,V,queueOp,units,uname,descIds,BK,getSite:()=>SITE,setSite:o=>{SITE=o;queueOp('settings','site',SITE)}};
 route();reloadAll();listen();
 }

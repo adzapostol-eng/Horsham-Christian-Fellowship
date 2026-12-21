@@ -155,6 +155,7 @@ The website and the admin install on a phone like an app (a Progressive Web App)
 
 ## Rearranging
 
+- **Drag the ⠿ handle** (mouse or finger) on any of the lists below, or use the arrows.
 - **Edit website → Arrange pages:** reorder or hide the home page sections and the menu / app tabs (↑ ↓ and Hide/Show, with Reset).
 - **Meet our team:** ↑ ↓ buttons reorder the people on the public Our team page.
 - **Settings → Arrange menu:** reorder the admin side menu (saved on that device only).
