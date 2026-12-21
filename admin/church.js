@@ -89,7 +89,18 @@ function importVolunteers() {
   }
   toast(n ? n + ' volunteer' + (n === 1 ? '' : 's') + ' added to the directory.' : 'Everyone is already in the directory.');
 }
+const ACC = { list: null, err: '' };
+async function loadAcc() { try { ACC.list = (await api('/api/admin/visitors')).visitors; ACC.err = ''; } catch (e) { ACC.err = e.message; } paint(); }
+function accBody() {
+  if (ACC.err) return `<div class="empty">${esc(ACC.err)}</div>`;
+  if (!ACC.list) return '<div class="empty">Loading…</div>';
+  if (!ACC.list.length) return '<div class="empty">No one has created a website account yet. People can do this from "Sign in" on your website.</div>';
+  const opts = (v) => { const guess = people().find(m => lc(m.email) && lc(m.email) === lc(v.email)); return `<option value="">Choose a person…</option>${people().map(m => `<option value="${esc(m.id)}" ${(v.memberId || (guess && guess.id)) === m.id ? 'selected' : ''}>${esc(nameOf(m))}${m.email ? ' (' + esc(m.email) + ')' : ''}</option>`).join('')}`; };
+  return `<p class="muted" style="margin:0 0 12px">People who made an account on your website. Link each account to the right person in your directory to show them their groups, serving and check-in code. Check it is really them first, because anyone can type any email address.</p>
+   <div class="scroll"><table class="stack"><thead><tr><th>Account</th><th>Created</th><th>Linked to</th><th></th></tr></thead><tbody>${ACC.list.map(v => `<tr><td><b>${esc(v.name)}</b><br><small class="muted">${esc(v.email)}</small></td><td>${esc(new Date(v.created).toLocaleDateString())}</td><td><select data-vsel="${v.id}" style="min-width:200px">${opts(v)}</select></td><td style="white-space:nowrap">${v.memberId ? chip('ok', 'Linked') + ' <button type="button" class="btn s g" data-vunlink="' + v.id + '">Unlink</button>' : '<button type="button" class="btn s p" data-vlink="' + v.id + '">Link</button>'} <button type="button" class="btn s d" data-vdel="${v.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;
+}
 function peopleBody() {
+  if (MB.tab === 'accounts') return accBody();
   const list = people();
   if (MB.tab === 'households') {
     const fams = [...S.families.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -105,18 +116,29 @@ function peopleBody() {
 }
 V.members = {
   shell() { return `<div class="top"><div><h1>People</h1><p>Your church directory: members, regulars, visitors and households.</p></div><div class="bar"><button type="button" class="btn" id="mImp">Import volunteers</button><button type="button" class="btn" id="mExp">Export CSV</button><button type="button" class="btn p" id="mAdd">Add person</button></div></div>
-   <div class="bar" style="margin-bottom:16px"><input id="mQ" type="search" placeholder="Search name, email, phone or household" value="${esc(MB.q)}" style="flex:1;min-width:220px"><select id="mTab" style="width:auto" aria-label="View"><option value="people">People</option><option value="households">Households</option></select><select id="mSt" style="width:auto" aria-label="Status"><option value="">All active</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select id="mTag" style="width:auto" aria-label="Tag"><option value="">Any tag</option>${allTags().map(t => `<option>${esc(t)}</option>`).join('')}</select></div><div id="body"></div>`; },
+   <div class="bar" style="margin-bottom:16px"><input id="mQ" type="search" placeholder="Search name, email, phone or household" value="${esc(MB.q)}" style="flex:1;min-width:220px"><select id="mTab" style="width:auto" aria-label="View"><option value="people">People</option><option value="households">Households</option><option value="accounts">Website accounts</option></select><select id="mSt" style="width:auto" aria-label="Status"><option value="">All active</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select id="mTag" style="width:auto" aria-label="Tag"><option value="">Any tag</option>${allTags().map(t => `<option>${esc(t)}</option>`).join('')}</select></div><div id="body"></div>`; },
   body: peopleBody,
   bind() {
     $('#mTab').value = MB.tab; $('#mSt').value = MB.status; $('#mTag').value = MB.tag;
     $('#mQ').oninput = e => { MB.q = e.target.value; paint(); };
-    $('#mTab').onchange = e => { MB.tab = e.target.value; paint(); };
+    $('#mTab').onchange = e => { MB.tab = e.target.value; if (MB.tab === 'accounts') loadAcc(); paint(); };
+    if (MB.tab === 'accounts') loadAcc();
     $('#mSt').onchange = e => { MB.status = e.target.value; paint(); };
     $('#mTag').onchange = e => { MB.tag = e.target.value; paint(); };
     $('#mAdd').onclick = () => openMember(null);
     $('#mImp').onclick = importVolunteers;
     $('#mExp').onclick = () => download('people.csv', csv([['First name', 'Last name', 'Status', 'Email', 'Phone', 'Birthday', 'Household', 'Address', 'Tags', 'Joined']].concat(people().map(m => [m.first, m.last, STATUS[m.status], m.email, m.phone, m.birthday, householdName(m.familyId), m.address, tagsOf(m).join('; '), m.joined]))));
-    $('#body').onclick = e => {
+    $('#body').onclick = async e => {
+      const vl = e.target.closest('[data-vlink],[data-vunlink],[data-vdel]');
+      if (vl) {
+        const id = vl.dataset.vlink || vl.dataset.vunlink || vl.dataset.vdel;
+        try {
+          if (vl.dataset.vdel) { if (!confirm('Delete this website account? They can create a new one.')) return; await api('/api/admin/visitors/' + id, { method: 'DELETE' }); }
+          else { const memberId = vl.dataset.vlink ? document.querySelector(`[data-vsel="${id}"]`).value : ''; if (vl.dataset.vlink && !memberId) { toast('Choose a person to link first.'); return; } await api('/api/admin/visitors/' + id + '/link', { method: 'POST', body: JSON.stringify({ memberId }) }); toast(memberId ? 'Account linked.' : 'Account unlinked.'); }
+          loadAcc();
+        } catch (err) { toast(err.message); }
+        return;
+      }
       const r = e.target.closest('[data-m]'); if (r) return openMember(r.dataset.m);
       const f = e.target.closest('[data-fam]'); if (f) { const fam = S.families.get(f.dataset.fam); openDlg('Rename household', `<label>Household name<input name="n" required value="${esc(fam.name)}"></label>`, { ok: 'Save', left: '<button type="button" class="btn d left" id="fDel">Delete household</button>', onOk: fd => put('families', { ...fam, name: fd.get('n').trim() }) }); $('#fDel').onclick = () => { closeDlg(); for (const m of S.members.values()) if (m.familyId === fam.id) put('members', { ...m, familyId: '' }); del('families', fam.id); }; }
     };

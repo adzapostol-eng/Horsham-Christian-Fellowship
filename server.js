@@ -8,10 +8,12 @@ const analytics = require('./lib/analytics');
 const giving = require('./lib/giving');
 const checkin = require('./lib/checkin');
 const roles = require('./lib/roles');
+const visitors = require('./lib/visitors');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
 const COOKIE = 'flock_sid';
+const VCOOKIE = 'hcf_vid';
 const ADMIN_COLS = new Set(['units', 'people', 'slots', 'settings', 'members', 'families', 'groups', 'events', 'attendance']);
 
 /* ---------- small helpers ---------- */
@@ -54,6 +56,7 @@ function readJson(req, limit = 2e6) {
 }
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=').map(decodeURIComponent)).filter(a => a[0]));
 const isHttps = req => process.env.COOKIE_SECURE === '1' || req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted;
+const vCookie = (req, token, maxAge) => `${VCOOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps(req) ? '; Secure' : ''}`;
 const sessionCookie = (req, token, maxAge) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps(req) ? '; Secure' : ''}`;
 const ip = req => (process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
 
@@ -64,7 +67,7 @@ function limited(key, max, win) {
   a.push(now); hits.set(key, a);
   return a.length > max;
 }
-setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 36e5)) hits.delete(k); sessions.sweep(); analytics.prune(); }, 6e5).unref();
+setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 36e5)) hits.delete(k); sessions.sweep(); visitors.sessions.sweep(); analytics.prune(); }, 6e5).unref();
 const trk = (req, o) => analytics.track({ ip: ip(req), ua: req.headers['user-agent'] || '', dnt: req.headers.dnt === '1' || req.headers['sec-gpc'] === '1', ...o });
 
 /* ---------- live updates for signed-in admins (Server-Sent Events) ---------- */
@@ -119,11 +122,72 @@ function findOrCreatePerson({ name, email, phone }) {
   return p;
 }
 
+/* ---------- visitor accounts ("My account") ---------- */
+function myData(v) {
+  const t = localDate(), out = { visitor: { name: v.name, email: v.email, phone: v.phone }, linked: false, events: [], groupRequests: [] };
+  out.events = docs.all('events').filter(e => (e.regs || []).some(r => r.vid === v.id)).sort((a, b) => a.date.localeCompare(b.date)).map(e => ({ title: e.title, date: e.date, start: e.start || '', location: e.location || '', upcoming: e.date >= t, n: (e.regs.find(r => r.vid === v.id) || {}).n || 1 }));
+  out.groupRequests = docs.all('groups').filter(g => (g.requests || []).some(r => r.vid === v.id)).map(g => ({ name: g.name }));
+  const mem = v.memberId && docs.get('members', v.memberId);
+  if (!mem) return out;
+  out.linked = true;
+  out.groups = docs.all('groups').filter(g => (g.memberIds || []).includes(mem.id)).map(g => ({ name: g.name, day: g.day || '', time: g.time || '', place: g.place || '' }));
+  const att = docs.all('attendance').filter(a => (a.present || []).includes(mem.id)).map(a => a.date).sort().reverse();
+  out.attendance = { last: att[0] || '', recent: att.filter(d => d >= addDays(t, -84)).length };
+  out.qr = '/c/' + checkin.tokenFor(mem.id);
+  const per = mem.personId && docs.get('people', mem.personId);
+  if (per) {
+    const units = new Map(docs.all('units').map(u => [u.id, u]));
+    out.shifts = docs.all('slots').filter(s => s.date >= t && (s.assigned || []).some(a => a.p === per.id && a.st !== 'declined')).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 12).map(s => ({ date: s.date, start: s.start, end: s.end || '', role: s.role, title: s.title, unit: units.get(s.unitId)?.name || '', status: (s.assigned.find(a => a.p === per.id) || {}).st }));
+    out.shiftLink = '/c/' + checkin.tokenFor(per.id);
+  }
+  return out;
+}
+async function meApi(req, res, url, vis) {
+  const p = url.pathname, m = req.method;
+  if (p === '/api/me' && m === 'GET') return send(res, 200, vis ? myData(vis) : { visitor: null });
+  if (m !== 'POST') return send(res, 404, { error: 'Not found' });
+  if (req.headers['x-requested-with'] !== 'flock') return send(res, 403, { error: 'Bad request origin.' });
+  const token = cookies(req)[VCOOKIE];
+  if (p === '/api/me/register') {
+    if (limited('vreg:' + ip(req), 5, 36e5)) return send(res, 429, { error: 'Too many new accounts from here. Please try again later.' });
+    const b = await readJson(req, 5000);
+    if (b.website) return send(res, 200, { ok: true });
+    const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 40);
+    if (!name || !emailOk(email)) return send(res, 400, { error: 'Please give your name and a valid email address.' });
+    const id = visitors.register({ name, email, phone, password: String(b.password || '') });
+    return send(res, 200, { ok: true }, { 'Set-Cookie': vCookie(req, visitors.sessions.create(id), 60 * 86400) });
+  }
+  if (p === '/api/me/login') {
+    if (limited('vlogin:' + ip(req), 10, 9e5)) return send(res, 429, { error: 'Too many attempts. Wait 15 minutes and try again.' });
+    const b = await readJson(req, 2000);
+    const id = visitors.login(clean(b.email, 120), String(b.password || ''));
+    if (!id) return send(res, 401, { error: 'That email and password do not match.' });
+    return send(res, 200, { ok: true }, { 'Set-Cookie': vCookie(req, visitors.sessions.create(id), 60 * 86400) });
+  }
+  if (p === '/api/me/logout') { if (token) visitors.sessions.end(token); return send(res, 200, { ok: true }, { 'Set-Cookie': vCookie(req, '', 0) }); }
+  if (!vis) return send(res, 401, { error: 'Please sign in.' });
+  if (p === '/api/me/profile') {
+    const b = await readJson(req, 2000), name = clean(b.name, 80);
+    if (!name) return send(res, 400, { error: 'Please enter your name.' });
+    visitors.setProfile(vis.id, name, clean(b.phone, 40));
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/me/password') {
+    const b = await readJson(req, 2000);
+    if (!visitors.checkPassword(vis.id, String(b.current || ''))) return send(res, 400, { error: 'Your current password is not right.' });
+    if (String(b.next || '').length < 8) return send(res, 400, { error: 'The new password needs at least 8 characters.' });
+    visitors.setPassword(vis.id, String(b.next)); visitors.sessions.endForUser(vis.id, token);
+    return send(res, 200, { ok: true });
+  }
+  return send(res, 404, { error: 'Not found' });
+}
+
 /* ---------- routes ---------- */
 async function api(req, res, url) {
   const p = url.pathname, m = req.method;
   const token = cookies(req)[COOKIE];
   const me = sessions.user(token);
+  const vis = visitors.sessions.user(cookies(req)[VCOOKIE]);
 
   // Public
   if (p === '/api/public/site' && m === 'GET') return send(res, 200, publicSite());
@@ -157,7 +221,7 @@ async function api(req, res, url) {
       if (!ev || !ev.public || !ev.reg || ev.date < localDate()) return { error: 'Sign-up for this event is not open.' };
       if ((ev.regs || []).some(r => (r.email || '').toLowerCase() === email.toLowerCase())) return { error: 'This email address is already signed up.' };
       if (ev.capacity > 0 && regCount(ev) + n > ev.capacity) return { error: ev.capacity - regCount(ev) > 0 ? `Only ${ev.capacity - regCount(ev)} spot${ev.capacity - regCount(ev) === 1 ? '' : 's'} left.` : 'Sorry, this event is full.' };
-      ev.regs = [...(ev.regs || []), { id: uid('r'), name, email, phone, n, at: new Date().toISOString(), web: true }].slice(-2000);
+      ev.regs = [...(ev.regs || []), { id: uid('r'), name, email, phone, n, at: new Date().toISOString(), web: true, ...(vis ? { vid: vis.id } : {}) }].slice(-2000);
       docs.put('events', ev);
       return { ev };
     });
@@ -175,7 +239,7 @@ async function api(req, res, url) {
       const g = docs.get('groups', clean(b.groupId, 80));
       if (!g || !g.open) return { error: 'This group is not taking sign-ups.' };
       if ((g.requests || []).some(r => r.email.toLowerCase() === email.toLowerCase())) return { ok: true };
-      g.requests = [...(g.requests || []), { id: uid('q'), name, email, phone, message, at: new Date().toISOString() }].slice(-100);
+      g.requests = [...(g.requests || []), { id: uid('q'), name, email, phone, message, at: new Date().toISOString(), ...(vis ? { vid: vis.id } : {}) }].slice(-100);
       docs.put('groups', g);
       return { g };
     });
@@ -183,6 +247,7 @@ async function api(req, res, url) {
     if (out.g) broadcast([{ col: 'groups', id: out.g.id, data: out.g }], 'web-group');
     return send(res, 200, { ok: true });
   }
+  if (p.startsWith('/api/me')) return await meApi(req, res, url, vis);
   if (p === '/api/public/signup' && m === 'POST') {
     if (limited('pub:' + ip(req), 15, 6e5)) return send(res, 429, { error: 'Too many sign-ups from here. Please try again later.' });
     const b = await readJson(req, 2e4);
@@ -261,7 +326,7 @@ async function api(req, res, url) {
   if (!me) return send(res, 401, { error: 'Please sign in.' });
   if (m !== 'GET' && req.headers['x-requested-with'] !== 'flock') return send(res, 403, { error: 'Bad request origin.' });
 
-  const need = p.startsWith('/api/admin/giving') ? ['giving'] : p.startsWith('/api/admin/analytics') ? ['analytics'] : p.startsWith('/api/admin/checkin') ? ['schedule', 'desk'] : p === '/api/admin/attend/scan' ? ['people', 'desk'] : p.startsWith('/api/admin/users') ? ['team'] : null;
+  const need = p.startsWith('/api/admin/giving') ? ['giving'] : p.startsWith('/api/admin/analytics') ? ['analytics'] : p.startsWith('/api/admin/checkin') ? ['schedule', 'desk'] : p === '/api/admin/attend/scan' ? ['people', 'desk'] : p.startsWith('/api/admin/users') ? ['team'] : p.startsWith('/api/admin/visitors') ? ['people'] : null;
   if (need && !roles.can(me.role, ...need)) return send(res, 403, { error: 'Your role does not allow this.' });
   if (p === '/api/admin/checkin/badges' && url.searchParams.get('kind') === 'members' && !roles.can(me.role, 'people', 'desk')) return send(res, 403, { error: 'Your role does not allow this.' });
 
@@ -322,6 +387,10 @@ async function api(req, res, url) {
     const from = ok(url.searchParams.get('from')) ? url.searchParams.get('from') : addDays(to, -30);
     return send(res, 200, { rows: checkin.hours(from, to) });
   }
+  if (p === '/api/admin/visitors' && m === 'GET') return send(res, 200, { visitors: visitors.list() });
+  const vl = p.match(/^\/api\/admin\/visitors\/(\d+)(\/link)?$/);
+  if (vl && m === 'POST' && vl[2]) { const b = await readJson(req, 1000), mid = clean(b.memberId, 80); if (mid && !docs.get('members', mid)) return send(res, 404, { error: 'Person not found.' }); visitors.link(Number(vl[1]), mid); return send(res, 200, { ok: true }); }
+  if (vl && m === 'DELETE' && !vl[2]) { visitors.remove(Number(vl[1])); return send(res, 200, { ok: true }); }
   if (p === '/api/admin/analytics' && m === 'GET') {
     const days = Math.min(365, Math.max(7, parseInt(url.searchParams.get('days'), 10) || 30));
     return send(res, 200, { serving: analytics.serving(days), web: analytics.web(days) });
@@ -393,7 +462,7 @@ async function api(req, res, url) {
   return send(res, 404, { error: 'Not found' });
 }
 
-const PAGES = { '/': 'public/index.html', '/serve': 'public/serve.html', '/give': 'public/give.html', '/ministries': 'public/ministries.html', '/events': 'public/events.html', '/groups': 'public/groups.html', '/team': 'public/team.html', '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/login': 'admin/login.html' };
+const PAGES = { '/': 'public/index.html', '/serve': 'public/serve.html', '/give': 'public/give.html', '/ministries': 'public/ministries.html', '/events': 'public/events.html', '/groups': 'public/groups.html', '/team': 'public/team.html', '/login': 'public/login.html', '/account': 'public/account.html', '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/login': 'admin/login.html' };
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');

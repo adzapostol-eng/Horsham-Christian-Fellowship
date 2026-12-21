@@ -90,6 +90,12 @@ Besides the website and volunteer scheduling, the admin includes the basics of a
 
 Apart from people you deliberately put on the team page, public pages never show people's names or contact details. Sign-up forms have a spam trap and are rate limited.
 
+## Visitor and member login
+
+Anyone can create an account from **Sign in** in the website menu. Their **My account** page shows their details, the events and group requests they made while signed in, and lets them change their name, phone and password.
+
+Because there is no email verification (the site sends no email), an account does not automatically see any church data. In **People → Website accounts**, a staff member links an account to the right person in the directory (the email match is suggested). Once linked, the person also sees their groups, where they are serving, their last attendance, a personal **check-in QR code** that works at the Attendance desk, and a link to check in to their shifts. Unlink or delete an account at any time. Sign-up forms are prefilled for signed-in visitors.
+
 ## Roles
 
 Under **Settings → Team accounts** an administrator adds people and gives each a role. The server enforces the role on every request, and people only receive live updates for data their role can read.

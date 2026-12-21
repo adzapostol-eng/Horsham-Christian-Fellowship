@@ -17,7 +17,8 @@ const refSource = () => {
 };
 const track = type => { try { fetch('/api/public/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, type, ref: refSource() }), keepalive: true }).catch(() => {}); } catch {} };
 
-let SITE = {}, MINS = [], OPS = [], GIV = { mode: 'none' }, EVS = [], GRS = [], HAS_TEAM = false;
+let ME_DATA = null;
+let SITE = {}, MINS = [], OPS = [], GIV = { mode: 'none' }, EVS = [], GRS = [], HAS_TEAM = false, ME = null;
 const byId = id => MINS.find(m => m.id === id);
 const kids = id => MINS.filter(m => (m.parentId || null) === (id || null)).sort((a, b) => a.name.localeCompare(b.name));
 const desc = id => [id, ...kids(id).flatMap(k => desc(k.id))];
@@ -26,10 +27,10 @@ const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean
 
 /* ---------- chrome ---------- */
 function chrome() {
-  const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(HAS_TEAM ? [['/team', 'Our team', 'team']] : []), ...(EVS.length ? [['/events', 'Events', 'events']] : []), ...(GRS.length ? [['/groups', 'Groups', 'groups']] : []), ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit']];
+  const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(HAS_TEAM ? [['/team', 'Our team', 'team']] : []), ...(EVS.length ? [['/events', 'Events', 'events']] : []), ...(GRS.length ? [['/groups', 'Groups', 'groups']] : []), ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit'], [ME ? '/account' : '/login', ME ? 'My account' : 'Sign in', ME ? 'account' : 'login']];
   $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/">${LOGO}<span>${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === (GIV.mode !== 'none' ? 'give' : 'serve') ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
   const contact = [SITE.address && esc(SITE.address).replace(/\n/g, ', '), SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`].filter(Boolean);
-  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${HAS_TEAM ? '<a href="/team">Our team</a> · ' : ''}${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
+  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${HAS_TEAM ? '<a href="/team">Our team</a> · ' : ''}${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a> · <a href="${ME ? '/account' : '/login'}">${ME ? 'My account' : 'Sign in'}</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
 }
 
 /* ---------- shared pieces ---------- */
@@ -51,15 +52,15 @@ async function post(url, body) {
   return d;
 }
 const doneView = (title, text) => `<div class="dh"><span></span><button type="button" class="x" data-x aria-label="Close">✕</button></div><div class="done"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#1d7a4f"/><path d="M19 33l9 9 17-19" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h2 style="font-size:28px">${esc(title)}</h2><p class="note" style="font-size:16px;margin-top:8px">${esc(text)}</p></div><button type="button" class="btn" data-x>Done</button>`;
-const personFields = `<div class="two"><label>Your name<input name="name" id="d-name" required maxlength="80" autocomplete="name"></label><label>Email<input type="email" name="email" id="d-email" required maxlength="120" autocomplete="email"></label></div>
- <label>Phone <span class="note" style="display:inline">optional</span><input type="tel" name="phone" id="d-phone" maxlength="40" autocomplete="tel"></label>
+const personFieldsFn = () => `<div class="two"><label>Your name<input name="name" id="d-name" required maxlength="80" autocomplete="name" value="${esc(ME?.name)}"></label><label>Email<input type="email" name="email" id="d-email" required maxlength="120" autocomplete="email" value="${esc(ME?.email)}"></label></div>
+ <label>Phone <span class="note" style="display:inline">optional</span><input type="tel" name="phone" id="d-phone" maxlength="40" autocomplete="tel" value="${esc(ME?.phone)}"></label>
  <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>`;
 function signup(id) {
   const o = OPS.find(x => x.id === id); if (!o) return;
   track('signup_open');
   dlg.innerHTML = `<form><div class="dh"><h2 style="font-size:28px">Sign up to serve</h2><button type="button" class="x" data-x aria-label="Close">✕</button></div>
    <div class="summary"><b>${esc(o.role)}</b> · ${esc(o.ministry.join(' › '))}<small>${esc(o.title)} — ${esc(fmtDay(o.date))}, ${esc(fmtTime(o.start))}${o.end ? '–' + esc(fmtTime(o.end)) : ''}</small>${o.notes ? `<small>${esc(o.notes)}</small>` : ''}</div>
-   ${personFields}<p class="msg bad" role="alert"></p><button type="submit" class="btn">Count me in</button><p class="note">A ministry leader will confirm with you by email. We only use your details to organise serving.</p></form>`;
+   ${personFieldsFn()}<p class="msg bad" role="alert"></p><button type="submit" class="btn">Count me in</button><p class="note">A ministry leader will confirm with you by email. We only use your details to organise serving.</p></form>`;
   const f = dlg.querySelector('form');
   f.onsubmit = async e => {
     e.preventDefault(); const b = f.querySelector('[type=submit]'); b.disabled = true;
@@ -77,7 +78,7 @@ function interest(pre) {
   const tree = (id, d) => kids(id).map(m => `<label style="padding-left:${d * 22}px"><input type="checkbox" name="u" value="${esc(m.id)}" ${pre.includes(m.id) ? 'checked' : ''}><span class="dot" style="--c:${esc(m.color)}"></span>${esc(m.name)}</label>${tree(m.id, d + 1)}`).join('');
   dlg.innerHTML = `<form><div class="dh"><h2 style="font-size:28px">Find your place</h2><button type="button" class="x" data-x aria-label="Close">✕</button></div>
    <p class="note" style="font-size:16px">Tell us where you'd like to help and a leader will reach out. No experience needed.</p>
-   ${personFields}${MINS.length ? `<div><div style="font-weight:700;font-size:15px;margin-bottom:6px">I'm interested in</div><div class="checks">${tree(null, 0)}</div></div>` : ''}
+   ${personFieldsFn()}${MINS.length ? `<div><div style="font-weight:700;font-size:15px;margin-bottom:6px">I'm interested in</div><div class="checks">${tree(null, 0)}</div></div>` : ''}
    <label>Anything we should know? <span class="note" style="display:inline">optional</span><textarea name="message" id="d-msg" maxlength="1000"></textarea></label>
    <p class="msg bad" role="alert"></p><button type="submit" class="btn">Send</button></form>`;
   const f = dlg.querySelector('form');
@@ -134,7 +135,7 @@ R.groups = () => {
   $('#grList').innerHTML = GRS.length ? GRS.map(g => `<article class="op" style="grid-template-columns:1fr"><div><h3>${esc(g.name)}</h3><div class="meta">${esc([g.day, g.time && fmtTime(g.time), g.place].filter(Boolean).join(' · '))}</div>${g.description ? `<p style="margin:0 0 10px;white-space:pre-wrap">${esc(g.description)}</p>` : ''}<div class="row"><span></span><button type="button" class="btn s" data-grp="${esc(g.id)}">Ask to join</button></div></div></article>`).join('') : '<div class="empty">No groups are open for sign-up right now.</div>';
 };
 function simpleForm(title, summary, extra, button, path, extraBody, okText) {
-  dlg.innerHTML = `<form><div class="dh"><h2 style="font-size:28px">${esc(title)}</h2><button type="button" class="x" data-x aria-label="Close">✕</button></div><div class="summary">${summary}</div>${personFields}${extra}<p class="msg bad" role="alert"></p><button type="submit" class="btn">${esc(button)}</button></form>`;
+  dlg.innerHTML = `<form><div class="dh"><h2 style="font-size:28px">${esc(title)}</h2><button type="button" class="x" data-x aria-label="Close">✕</button></div><div class="summary">${summary}</div>${personFieldsFn()}${extra}<p class="msg bad" role="alert"></p><button type="submit" class="btn">${esc(button)}</button></form>`;
   const f = dlg.querySelector('form');
   f.onsubmit = async e => {
     e.preventDefault(); const b = f.querySelector('[type=submit]'); b.disabled = true;
@@ -160,12 +161,67 @@ R.team = async () => {
     box.innerHTML = list.length || staff ? `<div class="teamgrid">${list.map(m => `<article class="tm">${m.photo ? `<img src="${esc(m.photo)}" alt="Photo of ${esc(m.name)}" width="120" height="120">` : `<span class="tmav" aria-hidden="true">${esc(ini(m.name))}</span>`}<h3>${esc(m.name)}</h3>${m.title ? `<p class="meta" style="margin:0 0 8px">${esc(m.title)}</p>` : ''}${m.bio ? `<p style="white-space:pre-wrap;margin:0">${esc(m.bio)}</p>` : ''}</article>`).join('')}${addTile}</div>` : '<div class="empty">Our team will be introduced here soon.</div>';
   } catch { box.innerHTML = '<div class="empty">We could not load this page. Please refresh.</div>'; }
 };
+const mePost = async (path, body) => {
+  const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'flock' }, body: JSON.stringify(body || {}) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.');
+  return d;
+};
+R.login = () => {
+  if (ME) { location.replace('/account'); return; }
+  let mode = 'in';
+  const box = $('#loginBox');
+  const draw = () => {
+    box.innerHTML = `<div class="freq" role="group" aria-label="Sign in or create an account"><button type="button" data-mode="in" aria-pressed="${mode === 'in'}">Sign in</button><button type="button" data-mode="up" aria-pressed="${mode === 'up'}">Create account</button></div>
+     <form id="lf" novalidate>${mode === 'up' ? '<label>Your name<input name="name" required maxlength="80" autocomplete="name"></label>' : ''}
+      <label>Email<input type="email" name="email" required maxlength="120" autocomplete="email"></label>
+      ${mode === 'up' ? '<label>Phone <span class="note" style="display:inline">optional</span><input type="tel" name="phone" maxlength="40" autocomplete="tel"></label><label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>' : ''}
+      <label>Password${mode === 'up' ? ' <span class="note" style="display:inline">at least 8 characters</span>' : ''}<input type="password" name="password" required minlength="${mode === 'up' ? 8 : 1}" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}"></label>
+      <p class="msg bad" id="lmsg" role="alert"></p><button type="submit" class="btn">${mode === 'up' ? 'Create my account' : 'Sign in'}</button>
+      <p class="note">${mode === 'up' ? 'Your account lets you see your sign-ups. A staff member can link it to our church directory so you also see your groups, serving and check-in code.' : 'New here? Choose Create account above.'}</p></form>`;
+    $('#lf').onsubmit = async e => {
+      e.preventDefault(); const b = $('#lf button[type=submit]'); b.disabled = true;
+      try { await mePost(mode === 'up' ? '/api/me/register' : '/api/me/login', Object.fromEntries(new FormData(e.target))); location.href = '/account'; }
+      catch (err) { $('#lmsg').textContent = err.message; b.disabled = false; }
+    };
+  };
+  box.onclick = e => { const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; draw(); } };
+  draw();
+};
+R.account = async () => {
+  const box = $('#acctBox');
+  if (!ME) { location.replace('/login'); return; }
+  const d = ME_DATA, t = (n) => new Date(n);
+  const row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #0001"><span>${a}</span><span class="note" style="display:inline;text-align:right">${b}</span></div>`;
+  const evs = d.events.map(e => row(`<b>${esc(e.title)}</b>${e.n > 1 ? ' (' + e.n + ' people)' : ''}`, esc(fmtDay(e.date, { month: 'short', day: 'numeric' })) + (e.upcoming ? '' : ' · past'))).join('');
+  const reqs = d.groupRequests.map(g => row(`<b>${esc(g.name)}</b>`, 'Request sent')).join('');
+  const linked = d.linked ? `
+    <section class="gbox" style="margin-bottom:18px;text-align:center"><h2 style="font-size:22px;margin:0 0 6px">My check-in code</h2><p class="note" style="margin:0 0 10px">Show this at the welcome desk and we will mark you present.</p><div id="myqr" style="width:200px;height:200px;margin:0 auto"></div></section>
+    ${(d.groups || []).length ? `<section class="gbox" style="margin-bottom:18px"><h2 style="font-size:22px;margin:0 0 6px">My groups</h2>${d.groups.map(g => row(`<b>${esc(g.name)}</b>`, esc([g.day, g.time && fmtTime(g.time), g.place].filter(Boolean).join(' · ')))).join('')}</section>` : ''}
+    ${d.shifts ? `<section class="gbox" style="margin-bottom:18px"><h2 style="font-size:22px;margin:0 0 6px">Where I'm serving</h2>${d.shifts.length ? d.shifts.map(s => row(`<b>${esc(s.role)}</b> · ${esc(s.unit)}`, esc(fmtDay(s.date, { weekday: 'short', month: 'short', day: 'numeric' })) + ', ' + esc(fmtTime(s.start)) + (s.status === 'pending' ? ' · awaiting confirmation' : ''))).join('') : '<p class="note">Nothing scheduled yet.</p>'}${d.shiftLink ? `<p style="margin:12px 0 0"><a class="btn s" href="${esc(d.shiftLink)}">Check in to a shift</a></p>` : ''}</section>` : ''}
+    ${d.attendance && d.attendance.last ? `<p class="note" style="margin:0 0 18px">Last at church ${esc(fmtDay(d.attendance.last, { month: 'long', day: 'numeric', year: 'numeric' }))}. ${d.attendance.recent} time${d.attendance.recent === 1 ? '' : 's'} in the last 12 weeks.</p>` : ''}`
+    : '<section class="gbox" style="margin-bottom:18px"><p style="margin:0">Your account is not linked to our church directory yet. A staff member can do that, or ask at the welcome desk. After that you will see your groups, where you serve, and your check-in code here.</p></section>';
+  box.innerHTML = `<p style="margin-top:0"><b style="font-size:20px">Hello, ${esc(d.visitor.name.split(' ')[0])}</b></p>${linked}
+   <section class="gbox" style="margin-bottom:18px"><h2 style="font-size:22px;margin:0 0 6px">My sign-ups</h2>${evs || reqs ? evs + reqs : '<p class="note">Events and groups you sign up for while signed in appear here. <a href="/events">See events</a></p>'}</section>
+   <form class="gbox" id="pf" style="margin-bottom:18px"><h2 style="font-size:22px;margin:0 0 6px">My details</h2><div class="two"><label>Name<input name="name" required maxlength="80" value="${esc(d.visitor.name)}"></label><label>Phone<input type="tel" name="phone" maxlength="40" value="${esc(d.visitor.phone)}"></label></div><p class="note" style="margin:6px 0">Email: ${esc(d.visitor.email)}</p><p class="msg" id="pmsg" role="status"></p><button type="submit" class="btn s">Save details</button></form>
+   <form class="gbox" id="pw" style="margin-bottom:18px"><h2 style="font-size:22px;margin:0 0 6px">Change password</h2><div class="two"><label>Current<input type="password" name="current" required autocomplete="current-password"></label><label>New<input type="password" name="next" required minlength="8" autocomplete="new-password"></label></div><p class="msg" id="wmsg" role="status"></p><button type="submit" class="btn s">Change password</button></form>
+   <button type="button" class="btn s" id="so">Sign out</button>`;
+  $('#pf').onsubmit = async e => { e.preventDefault(); const m = $('#pmsg'); try { await mePost('/api/me/profile', Object.fromEntries(new FormData(e.target))); m.className = 'msg'; m.textContent = 'Saved.'; } catch (err) { m.className = 'msg bad'; m.textContent = err.message; } };
+  $('#pw').onsubmit = async e => { e.preventDefault(); const m = $('#wmsg'); try { await mePost('/api/me/password', Object.fromEntries(new FormData(e.target))); e.target.reset(); m.className = 'msg'; m.textContent = 'Password changed. Other devices were signed out.'; } catch (err) { m.className = 'msg bad'; m.textContent = err.message; } };
+  $('#so').onclick = async () => { try { await mePost('/api/me/logout'); } catch {} location.href = '/'; };
+  if (d.linked && d.qr) {
+    const sc = document.createElement('script'); sc.src = '/assets/qrcode.js';
+    sc.onload = () => { const q = qrcode(0, 'M'); q.addData(location.origin + d.qr); q.make(); $('#myqr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); const sv = $('#myqr svg'); if (sv) { sv.setAttribute('width', '200'); sv.setAttribute('height', '200'); } };
+    document.head.append(sc);
+  }
+};
 R.notfound = () => {};
 
 async function refreshOps() { try { OPS = await (await fetch('/api/public/opportunities')).json(); R[page]?.(); } catch {} }
 (async () => {
   try {
-    const [s, o] = await Promise.all([fetch('/api/public/site').then(r => r.json()), fetch('/api/public/opportunities').then(r => r.json())]);
+    const [s, o, me] = await Promise.all([fetch('/api/public/site').then(r => r.json()), fetch('/api/public/opportunities').then(r => r.json()), fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}))]);
+    ME = me.visitor || null; ME_DATA = me.visitor ? me : null;
     SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || []; HAS_TEAM = !!s.hasTeam;
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
     chrome(); R[page]?.();
