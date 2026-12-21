@@ -17,7 +17,7 @@ const COLS=[...SCHED,'members','families','groups','events','attendance'];
 const S=Object.fromEntries(COLS.map(c=>[c,new Map]));
 let mode='loading',SITE={},ME=null,PERMS={role:'admin',label:'Administrator',caps:['schedule','people','giving','analytics','settings','team','desk']},ROLES={};
 const can=(...c)=>c.some(x=>PERMS.caps.includes(x));
-const VIEWCAP={today:['schedule','desk','people'],schedule:['schedule'],ministries:['schedule'],volunteers:['schedule'],checkin:['schedule','desk'],badges:['schedule','desk','people'],members:['people','desk'],attendance:['people','desk'],groups:['people'],events:['people'],messages:['people'],giving:['giving'],analytics:['analytics'],settings:['schedule','people','giving','analytics','settings','desk','team']};
+const VIEWCAP={today:['schedule','desk','people'],schedule:['schedule'],ministries:['schedule'],volunteers:['schedule'],checkin:['schedule','desk'],badges:['schedule','desk','people'],members:['people','desk'],attendance:['people','desk'],groups:['people'],events:['people'],team:['people'],messages:['people'],giving:['giving'],analytics:['analytics'],settings:['schedule','people','giving','analytics','settings','desk','team']};
 const canView=v=>can(...(VIEWCAP[v]||['team']));
 const st={view:'today',week:weekStart(today()),filter:'',openOnly:false,unit:null,collapsed:new Set,q:'',vf:''};
 const CLIENT=uid('c');

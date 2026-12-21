@@ -86,7 +86,7 @@ Besides the website and volunteer scheduling, the admin includes the basics of a
 - **Events:** create events with a capacity. Public events appear on the **Events** page with online sign-up (spaces are counted, duplicates and over-capacity are refused). The admin sees sign-ups live, ticks who came, and exports the list.
 - **Messages:** pick an audience (everyone, a status, a group, an event's sign-ups, volunteers of a ministry, this month's birthdays), write a message, then open it in your own email or text app with everyone in Bcc, or copy the addresses and numbers. This site does not send email or texts itself.
 
-- **Meet our team:** in a person's profile, open "Meet our team page", tick "Show this person on the public website", and add a title, short bio, order and an optional photo (shrunk and stored in your own database). The public **Our team** page, and its menu link, appear once someone is ticked. Only name, title, bio and photo are public.
+- **Meet our team:** use the **Our team** page in the admin and press **Add more people** (pick someone in your directory or add a new person; **Save and add another** lets you enter several in a row). You can also open any person's profile and expand "Meet our team page", tick "Show this person on the public website", and add a title, short bio, order and an optional photo (shrunk and stored in your own database). The public **Our team** page, and its menu link, appear once someone is ticked. Only name, title, bio and photo are public.
 
 Apart from people you deliberately put on the team page, public pages never show people's names or contact details. Sign-up forms have a spam trap and are rate limited.
 

@@ -33,9 +33,10 @@ const MB = { q: '', status: '', tag: '', tab: 'people' };
 function matchQ(m, q) { q = lc(q); return !q || lc(m.name).includes(q) || lc(m.email).includes(q) || lc(m.phone).includes(q) || lc(householdName(m.familyId)).includes(q); }
 function householdOpts(sel) { return `<option value="">No household</option>${[...S.families.values()].sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.id)}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__new">New household…</option>`; }
 function openMember(id, preset = {}) {
-  const isNew = !id, m = isNew ? { id: uid('m'), first: '', last: '', email: '', phone: '', address: '', birthday: '', status: 'visitor', familyId: '', tags: [], notes: '', joined: today(), ...preset } : S.members.get(id);
+  const isNew = !id; let m = isNew ? { id: uid('m'), first: '', last: '', email: '', phone: '', address: '', birthday: '', status: 'visitor', familyId: '', tags: [], notes: '', joined: today(), ...preset } : S.members.get(id);
   if (!m) return;
-  let teamPhoto = m.teamPhoto || '';
+  let teamPhoto = m.teamPhoto || '', more = false;
+  if (preset.team) m = { ...m, onTeam: true, teamOrder: m.teamOrder || [...S.members.values()].filter(x => x.onTeam).length + 1 };
   const hist = isNew ? [] : attendanceOf(m.id), gs = isNew ? [] : groupsOf(m.id);
   const fam = m.familyId ? people().filter(x => x.familyId === m.familyId && x.id !== m.id) : [];
   const cutoff = addDays(today(), -84), recent = hist.filter(a => a.date >= cutoff).length;
@@ -58,14 +59,16 @@ function openMember(id, preset = {}) {
    ${gs.length ? `<p style="margin:6px 0 0">Groups: ${gs.map(g => esc(g.name)).join(', ')}</p>` : ''}
    ${fam.length ? `<p style="margin:6px 0 0">Household: ${fam.map(x => esc(nameOf(x))).join(', ')}</p>` : ''}</div>`}`,
    { ok: isNew ? 'Add person' : 'Save',
-     left: isNew ? '' : `<button type="button" class="btn d left" id="mDel">Delete</button>${m.personId && S.people.has(m.personId) ? '' : '<button type="button" class="btn" id="mVol">Also a volunteer</button>'}`,
+     left: (preset.team ? '<button type="submit" class="btn left" id="mMore">Save and add another</button>' : '') + (isNew ? '' : `<button type="button" class="btn d left" id="mDel">Delete</button>${m.personId && S.people.has(m.personId) ? '' : '<button type="button" class="btn" id="mVol">Also a volunteer</button>'}`),
      onOk: fd => {
        const first = fd.get('first').trim(), last = fd.get('last').trim();
        let familyId = fd.get('familyId');
        if (familyId === '__new') { const f = { id: uid('f'), name: fd.get('famName').trim() || (last ? 'The ' + last + ' family' : 'New household') }; put('families', f); familyId = f.id; }
        put('members', { ...m, first, last, name: [first, last].filter(Boolean).join(' '), email: fd.get('email').trim(), phone: fd.get('phone').trim(), status: fd.get('status'), birthday: fd.get('birthday'), joined: fd.get('joined'), familyId, address: fd.get('address').trim(), tags: fd.get('tags').split(',').map(x => x.trim()).filter(Boolean), notes: fd.get('notes').trim(), onTeam: fd.get('onTeam') === 'on', teamTitle: fd.get('teamTitle').trim(), teamBio: fd.get('teamBio').trim(), teamOrder: fd.get('teamOrder') ? +fd.get('teamOrder') : '', teamPhoto });
        if (preset.after) preset.after(m.id);
+       if (more) setTimeout(addTeamMember, 50);
      } });
+  const mm = $('#mMore'); if (mm) mm.onclick = () => { more = true; };
   const tf = $('#tFile'), tp = $('#tPhoto');
   tf.onchange = () => { const f = tf.files[0]; if (!f) return; const rd = new FileReader(), im = new Image();
     im.onload = () => { const n = 240, c = document.createElement('canvas'); c.width = c.height = n; const w = im.naturalWidth || im.width || n, h = im.naturalHeight || im.height || n, side = Math.min(w, h), x = (w - side) / 2, y = (h - side) / 2; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); g.drawImage(im, x, y, side, side, 0, 0, n, n); teamPhoto = c.toDataURL('image/jpeg', 0.82); tp.src = teamPhoto; tp.style.display = ''; };
@@ -116,6 +119,27 @@ V.members = {
     $('#body').onclick = e => {
       const r = e.target.closest('[data-m]'); if (r) return openMember(r.dataset.m);
       const f = e.target.closest('[data-fam]'); if (f) { const fam = S.families.get(f.dataset.fam); openDlg('Rename household', `<label>Household name<input name="n" required value="${esc(fam.name)}"></label>`, { ok: 'Save', left: '<button type="button" class="btn d left" id="fDel">Delete household</button>', onOk: fd => put('families', { ...fam, name: fd.get('n').trim() }) }); $('#fDel').onclick = () => { closeDlg(); for (const m of S.members.values()) if (m.familyId === fam.id) put('members', { ...m, familyId: '' }); del('families', fam.id); }; }
+    };
+  }
+};
+
+/* ================= TEAM PAGE ================= */
+function addTeamMember() {
+  const rest = people().filter(m => !m.onTeam);
+  openDlg('Add to Meet our team', `<label>Who?<select name="who"><option value="__new">New person…</option>${rest.map(m => `<option value="${esc(m.id)}">${esc(nameOf(m))}</option>`).join('')}</select></label><p class="muted" style="margin:0">Pick someone already in your directory, or add a new person. You will set their title, bio and photo next.</p>`,
+    { ok: 'Next', onOk: fd => { const who = fd.get('who'); setTimeout(() => openMember(who === '__new' ? null : who, who === '__new' ? { status: 'regular', team: true } : { team: true }), 0); } });
+}
+V.team = {
+  shell() { return `<div class="top"><div><h1>Meet our team</h1><p>The people shown on your public Our team page.</p></div><div class="bar"><a class="btn" href="/team" target="_blank" rel="noopener" style="text-decoration:none">View page</a><button type="button" class="btn p" id="tAdd">Add more people</button></div></div><div id="body"></div>`; },
+  body() {
+    const list = people().filter(m => m.onTeam).sort((a, b) => (+a.teamOrder || 99) - (+b.teamOrder || 99) || a.name.localeCompare(b.name));
+    return list.length ? `<div class="scroll"><table class="stack"><thead><tr><th></th><th>Name</th><th>Title</th><th>Order</th><th></th></tr></thead><tbody>${list.map(m => `<tr data-m="${esc(m.id)}" style="cursor:pointer"><td style="width:56px">${m.teamPhoto ? `<img src="${esc(m.teamPhoto)}" alt="" width="40" height="40" style="border-radius:50%;object-fit:cover">` : `<span class="av" style="--c:${A.pcolor(m.id)}">${esc(A.initials(m.name))}</span>`}</td><td><b>${esc(nameOf(m))}</b></td><td>${esc(m.teamTitle)}</td><td>${esc(m.teamOrder || '')}</td><td><button type="button" class="btn s g" data-off="${esc(m.id)}">Remove from page</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nobody is on the team page yet. Add your pastors, elders and leaders.</div>';
+  },
+  bind() {
+    $('#tAdd').onclick = addTeamMember;
+    $('#body').onclick = e => {
+      const off = e.target.closest('[data-off]'); if (off) { const m = S.members.get(off.dataset.off); undoable(nameOf(m) + ' removed from the team page.', () => put('members', { ...m, onTeam: false })); return; }
+      const r = e.target.closest('[data-m]'); if (r) openMember(r.dataset.m, { team: true });
     };
   }
 };
