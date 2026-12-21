@@ -242,3 +242,21 @@ body.editing .pic{outline:2px dashed var(--orange);outline-offset:3px;cursor:poi
 .life-grid .pic{aspect-ratio:1;border-radius:16px}
 .team h2{color:var(--ink2)}
 .team .lede{margin-left:auto;margin-right:auto;color:#5b6478}
+
+/* ---- stage three: testimonials, questions, watch online ---- */
+.testi{background:var(--ink2);color:#fff}
+.testi h2{color:#fff}
+.testi .lede{color:#c9d1e6;margin:0 auto}
+.quotes{display:grid;gap:28px;margin-top:40px;max-width:760px;margin-left:auto;margin-right:auto}
+.quote{margin:0}
+.quote p{font-size:clamp(20px,2.4vw,26px);font-style:italic;margin:0 0 12px;line-height:1.4}
+.quote figcaption{font-weight:800;color:#ffb38a}
+.faq h2,.watch h2{color:var(--ink2)}
+.faq .lede,.watch .lede{color:#5b6478;margin:0 auto}
+.qs{display:grid;gap:12px;max-width:760px;margin:36px auto 0;text-align:left}
+.q{border:1px solid #e7e9ef;border-radius:14px;padding:0 20px;background:#fff}
+.q summary{cursor:pointer;font-weight:800;padding:18px 0;list-style:none;color:var(--ink2)}
+.q summary::-webkit-details-marker{display:none}
+.q p{margin:0 0 18px;color:#5b6478}
+.watch{background:#f5f7fb}
+.watch .lede{max-width:60ch}
