@@ -1,6 +1,13 @@
 /* Shows the church's uploaded logo and banner: data-brand="<px>" gets the logo, data-banner gets the banner as a background. */
 (() => {
   let img = null, ban = null, tried = false;
+  // The browser-tab icon: the square icon made from the logo (falls back to the logo itself).
+  const setFavicon = () => {
+    const sq = new Image();
+    sq.onload = () => { const href = '/brand/icon-192.png?v=' + Date.now(); const l = document.querySelector('link[rel=icon]') || Object.assign(document.head.appendChild(document.createElement('link')), { rel: 'icon' }); l.removeAttribute('type'); l.href = href; };
+    sq.onerror = () => { const l = document.querySelector('link[rel=icon]'); if (l && img) { l.removeAttribute('type'); l.href = img.src; } };
+    sq.src = '/brand/icon-192.png';
+  };
   const put = () => {
     if (img) {
       document.querySelectorAll('[data-brand]').forEach(el => {
@@ -9,7 +16,7 @@
         i.style.cssText = 'height:' + (el.dataset.brand || 34) + 'px;width:auto;max-width:150px;object-fit:contain;border-radius:8px;display:block';
         el.replaceChildren(i);
       });
-      const l = document.querySelector('link[rel=icon]'); if (l) { l.removeAttribute('type'); l.href = img.src; }
+      setFavicon();
     }
     if (ban) document.querySelectorAll('[data-banner]').forEach(el => { el.style.cssText += ';background:linear-gradient(rgba(61,15,34,.45),rgba(61,15,34,.6)),url(/brand/banner) center/cover no-repeat;display:block'; });
   };
