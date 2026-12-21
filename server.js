@@ -3,11 +3,14 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { docs, users, sessions } = require('./lib/db');
 const analytics = require('./lib/analytics');
 const giving = require('./lib/giving');
 const checkin = require('./lib/checkin');
 const roles = require('./lib/roles');
+const roleCfg = () => docs.get('rolecfg', 'cfg') || { id: 'cfg', edited: {}, custom: {} };
+
 const visitors = require('./lib/visitors');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -426,6 +429,32 @@ async function api(req, res, url) {
     broadcast(applied, clean(b.client, 60));
     return send(res, 200, { ok: true, count: applied.length });
   }
+  if (p === '/api/admin/roles' || p.startsWith('/api/admin/roles/')) {
+    if (me.role !== 'owner') return send(res, 403, { error: 'Only the owner can edit roles.' });
+    const counts = {}; for (const u of users.list()) counts[u.role] = (counts[u.role] || 0) + 1;
+    const view = () => ({ caps: Object.fromEntries(Object.entries(roles.CAPS).map(([k, v]) => [k, { label: v[0], desc: v[1] }])), roles: Object.fromEntries(Object.entries(roles.ROLES).map(([k, v]) => [k, { label: v.label, desc: v.desc, caps: v.caps, locked: roles.LOCKED.includes(k), custom: !!v.custom, users: users.list().filter(u => u.role === k).length }])) });
+    if (m === 'GET') return send(res, 200, view());
+    const cfg = roleCfg(); cfg.edited = cfg.edited || {}; cfg.custom = cfg.custom || {};
+    const save = () => { docs.put('rolecfg', cfg); roles.configure(cfg); };
+    if (m === 'POST' && p === '/api/admin/roles') {
+      const b = await readJson(req, 4000), label = clean(b.label, 40), desc = clean(b.desc, 240), caps = (Array.isArray(b.caps) ? b.caps : []).filter(c => roles.CAPS[c]);
+      if (!label) return send(res, 400, { error: 'Give the role a name.' });
+      if (b.reset && b.id) { if (!roles.DEFAULTS[b.id] || roles.LOCKED.includes(b.id)) return send(res, 400, { error: 'That role cannot be reset.' }); delete cfg.edited[b.id]; save(); return send(res, 200, view()); }
+      if (!b.id) { const id = 'c' + crypto.randomBytes(4).toString('hex'); cfg.custom[id] = { id, label, desc, caps }; save(); return send(res, 200, view()); }
+      if (roles.LOCKED.includes(b.id)) return send(res, 400, { error: 'Owner and Administrator always have full access.' });
+      if (cfg.custom[b.id]) cfg.custom[b.id] = { id: b.id, label, desc, caps };
+      else if (roles.DEFAULTS[b.id]) cfg.edited[b.id] = { label, desc, caps };
+      else return send(res, 404, { error: 'Unknown role.' });
+      save(); return send(res, 200, view());
+    }
+    const del = p.match(/^\/api\/admin\/roles\/(c[a-z0-9]+)$/);
+    if (m === 'DELETE' && del) {
+      if (!cfg.custom[del[1]]) return send(res, 404, { error: 'Unknown role.' });
+      if (counts[del[1]]) return send(res, 409, { error: 'Move the people with this role to another role first.' });
+      delete cfg.custom[del[1]]; save(); return send(res, 200, view());
+    }
+    return send(res, 404, { error: 'Not found' });
+  }
   if (p === '/api/admin/users' && m === 'GET') return send(res, 200, { users: users.list(), me, roles: Object.fromEntries(Object.entries(roles.ROLES).map(([k, v]) => [k, { label: v.label, desc: v.desc }])) });
   if (p === '/api/admin/users' && m === 'POST') {
     const b = await readJson(req, 1e4);
@@ -497,4 +526,5 @@ const server = http.createServer(async (req, res) => {
     if (!e.status) console.error(e);
   }
 });
+roles.configure(roleCfg());
 server.listen(PORT, () => console.log(`Church site is running on http://localhost:${PORT}  (admin: /admin)`));

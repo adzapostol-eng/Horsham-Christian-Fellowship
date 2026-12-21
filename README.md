@@ -159,3 +159,7 @@ The website and the admin install on a phone like an app (a Progressive Web App)
 - **Edit website → Arrange pages:** reorder or hide the home page sections and the menu / app tabs (↑ ↓ and Hide/Show, with Reset).
 - **Meet our team:** ↑ ↓ buttons reorder the people on the public Our team page.
 - **Settings → Arrange menu:** reorder the admin side menu (saved on that device only).
+
+## Editing roles
+
+The owner can open Settings → **Edit roles** to tick what each role can do, rename roles, reset a built-in role to its default, or create new roles (for example "Youth leader"). Owner and Administrator always keep full access. A role that people still use can't be deleted. Changes apply immediately, and the server enforces them on every request.
