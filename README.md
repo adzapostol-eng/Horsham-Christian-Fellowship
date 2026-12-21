@@ -90,6 +90,10 @@ Besides the website and volunteer scheduling, the admin includes the basics of a
 
 Apart from people you deliberately put on the team page, public pages never show people's names or contact details. Sign-up forms have a spam trap and are rate limited.
 
+## Edit website
+
+**Edit website** in the admin has a form for the church name, tagline, about text, service times, address, email and phone, with a live preview of the public site beside it (switch between Home, Ministries, Serve, Our team, Events, Groups and Give). Only the Owner and Administrators can edit the website; they also see an **Edit website** shortcut button when signed in and browsing the public site. Ministries, the team, events, groups and the giving page are edited where that information lives (links are on the page).
+
 ## Visitor and member login
 
 Anyone can create an account from **Sign in** in the website menu. Their **My account** page shows their details, the events and group requests they made while signed in, and lets them change their name, phone and password.
@@ -104,7 +108,7 @@ Under **Settings → Team accounts** an administrator adds people and gives each
 | --- | --- |
 | Owner | Full control. The first account created is the owner. Only the owner can add or remove administrators or hand over ownership. There is always exactly one |
 | Administrator | Everything else, including team accounts for non-admin roles, website details and data |
-| Pastor / staff | Scheduling, people, groups, events, messages, giving, analytics and website details |
+| Pastor / staff | Scheduling, people, groups, events, messages, giving and analytics. Cannot edit the website details or manage team accounts |
 | Volunteer coordinator | Ministries, volunteers, shifts and volunteer check-in |
 | Treasurer | Giving records and analytics only |
 | Welcome desk | Attendance and check-in; can add visitors; cannot edit people or see giving |

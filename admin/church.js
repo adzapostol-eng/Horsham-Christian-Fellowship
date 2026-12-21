@@ -145,6 +145,36 @@ V.members = {
   }
 };
 
+/* ================= EDIT WEBSITE ================= */
+const WS = { page: '/' };
+const WSPAGES = [['/', 'Home'], ['/ministries', 'Ministries'], ['/serve', 'Serve'], ['/team', 'Our team'], ['/events', 'Events'], ['/groups', 'Groups'], ['/give', 'Give']];
+V.website = {
+  shell() {
+    const S0 = A.getSite(), f = (k, v) => esc(S0[k] ?? v ?? '');
+    return `<div class="top"><div><h1>Edit website</h1><p>Change your church's details and see the public site update beside them.</p></div><div class="bar"><a class="btn" id="wsOpen" href="/" target="_blank" rel="noopener" style="text-decoration:none">Open in new tab</a></div></div>
+    <div class="wsgrid"><div>
+     <form class="panel" id="wsForm"><h2>Church details</h2><div class="form">
+      <label>Church name<input name="name" required maxlength="80" value="${f('name')}"></label>
+      <label>Tagline <span class="muted" style="font-weight:500">the line under the name on the home page</span><input name="tagline" maxlength="140" value="${f('tagline')}"></label>
+      <label>About us<textarea name="about" rows="5" maxlength="1500">${f('about')}</textarea></label>
+      <label>Service times <span class="muted" style="font-weight:500">one per line</span><textarea name="services" rows="3" maxlength="500">${f('services')}</textarea></label>
+      <label>Address<textarea name="address" rows="2" maxlength="300">${f('address')}</textarea></label>
+      <div class="two"><label>Public email<input type="email" name="email" maxlength="120" value="${f('email')}"></label><label>Public phone<input type="tel" name="phone" maxlength="40" value="${f('phone')}"></label></div>
+      <div><button type="submit" class="btn p">Save and refresh preview</button></div></div></form>
+     <section class="panel" style="margin-top:16px"><h2>Other pages</h2><p class="muted" style="margin:0 0 10px">These are edited where the information lives.</p>
+      <div class="bar"><a class="btn s" href="#ministries">Ministries</a><a class="btn s" href="#team">Our team</a><a class="btn s" href="#events">Events</a><a class="btn s" href="#groups">Groups</a><a class="btn s" href="#giving">Giving page</a></div></section>
+    </div><div><div class="bar no-print" style="margin-bottom:8px"><select id="wsPage" aria-label="Preview page" style="width:auto">${WSPAGES.map(([p, t]) => `<option value="${p}">${t}</option>`).join('')}</select><button type="button" class="btn s" id="wsReload">Refresh</button></div>
+     <div class="wsprev"><iframe id="wsFrame" title="Preview of your website" src="${esc(WS.page)}"></iframe></div></div></div>`;
+  },
+  body() { return ''; },
+  bind() {
+    const fr = $('#wsFrame'), go = () => { fr.src = WS.page + (WS.page.includes('?') ? '&' : '?') + '_=' + Date.now(); $('#wsOpen').href = WS.page; };
+    $('#wsPage').value = WS.page; $('#wsPage').onchange = e => { WS.page = e.target.value; go(); };
+    $('#wsReload').onclick = go;
+    $('#wsForm').onsubmit = e => { e.preventDefault(); A.setSite({ ...A.getSite(), ...Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, String(v).trim()])), id: 'site', sample: false }); toast('Saved.'); setTimeout(go, 700); };
+  }
+};
+
 /* ================= TEAM PAGE ================= */
 function addTeamMember() {
   const rest = people().filter(m => !m.onTeam);

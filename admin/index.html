@@ -219,6 +219,9 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
 #ciRes{margin:12px 0 0;padding:12px 14px;border-radius:12px;font-weight:700}
 #ciRes.ok{background:#e3f4ea;color:#14633a}#ciRes.bad{background:#fde7e5;color:#a02018}
 #atRes.ok{background:#e3f4ea;color:#14633a}#atRes.bad{background:#fde7e5;color:#a02018}
+[hidden]{display:none!important}
+.wsgrid{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:20px;align-items:start}@media(max-width:1000px){.wsgrid{grid-template-columns:minmax(0,1fr)}}
+.wsprev{border:1px solid #0002;border-radius:14px;overflow:hidden;background:#fff;position:sticky;top:12px}.wsprev iframe{width:100%;height:calc(100vh - 150px);min-height:520px;border:0;display:block}
 .gridc{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}.gcard{text-align:left;cursor:pointer;font:inherit;color:inherit;display:block;width:100%}
 #ciVid,#atVid{width:100%;max-width:420px;border-radius:12px;margin-top:12px;background:#000}
 </style>
@@ -244,6 +247,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
     <a href="#checkin" data-v="checkin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17 21h4v-4"/></svg>Check-in</a>
     <a href="#giving" data-v="giving"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.700-8 11-8 11z"/></svg>Giving</a>
     <a href="#analytics" data-v="analytics"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analytics</a>
+    <a href="#website" data-v="website"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01M8 14l2-2 2 2 3-3 2 2"/></svg>Edit website</a>
     <a href="#settings" data-v="settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
     <a href="/" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></svg>View website</a>
   </nav>

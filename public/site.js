@@ -225,6 +225,8 @@ async function refreshOps() { try { OPS = await (await fetch('/api/public/opport
     SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || []; HAS_TEAM = !!s.hasTeam;
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
     chrome(); R[page]?.();
+    // Owners and administrators get a shortcut to the website editor.
+    try { const me = await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json(); if (me.user && ['owner', 'admin'].includes(me.user.role) && window.top === window) { const a = document.createElement('a'); a.href = '/admin#website'; a.textContent = 'Edit website'; a.className = 'btn s'; a.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:50;box-shadow:0 6px 20px #0004;text-decoration:none'; document.body.append(a); } } catch {}
     if (page !== 'notfound') track();
   } catch { const m = $('main'); if (m) m.insertAdjacentHTML('afterbegin', '<div class="wrap"><div class="empty" style="margin:24px 0">We could not load this page. Please refresh to try again.</div></div>'); }
 })();
