@@ -15,7 +15,10 @@ const COLORS=['#c2412d','#2f6fd6','#7a3db8','#d18a00','#1f8a70','#b0306a','#3b6e
 const SCHED=['units','people','slots'];
 const COLS=[...SCHED,'members','families','groups','events','attendance'];
 const S=Object.fromEntries(COLS.map(c=>[c,new Map]));
-let mode='loading',SITE={},ME=null;
+let mode='loading',SITE={},ME=null,PERMS={role:'admin',label:'Administrator',caps:['schedule','people','giving','analytics','settings','team','desk']},ROLES={};
+const can=(...c)=>c.some(x=>PERMS.caps.includes(x));
+const VIEWCAP={today:['schedule','desk','people'],schedule:['schedule'],ministries:['schedule'],volunteers:['schedule'],checkin:['schedule','desk'],badges:['schedule','desk','people'],members:['people','desk'],attendance:['people','desk'],groups:['people'],events:['people'],messages:['people'],giving:['giving'],analytics:['analytics'],settings:['schedule','people','giving','analytics','settings','desk','team']};
+const canView=v=>can(...(VIEWCAP[v]||['team']));
 const st={view:'today',week:weekStart(today()),filter:'',openOnly:false,unit:null,collapsed:new Set,q:'',vf:''};
 const CLIENT=uid('c');
 
@@ -371,7 +374,7 @@ V.giving={shell(){return `<div class="top"><div><h1>Giving</h1><p>Gifts, funds a
   <label data-m="bank">Bank details <span class="muted" style="font-weight:500">account name, sort code or BSB, account number, reference to use</span><textarea name="givingBankInfo" rows="5" maxlength="2000"></textarea></label>
   <label data-m="person">How to give in person <span class="muted" style="font-weight:500">for example the offering at services, where to hand in a cheque or cash, who to ask</span><textarea name="givingInfo" rows="5" maxlength="2000"></textarea></label>
   <div><button type="submit" class="btn p">Save giving settings</button></div></div></form>`},
- bind(){const f=$('#gvForm');f.elements.givingFunds.value=SITE.givingFunds||'General fund\nMissions\nBuilding fund';f.elements.givingCurrency.value=SITE.givingCurrency||'usd';f.elements.givingNote.value=SITE.givingNote||'';f.elements.givingBankInfo.value=SITE.givingBankInfo||'';f.elements.givingMethod.value=SITE.givingMethod==='bank'?'bank':'person';const showM=()=>{const v=f.elements.givingMethod.value;f.querySelectorAll('[data-m]').forEach(x=>{x.style.display=x.dataset.m===v?'':'none'})};f.elements.givingMethod.onchange=showM;showM();f.elements.givingInfo.value=SITE.givingInfo||'';f.elements.givingBankLink.value=SITE.givingBankLink||'';f.elements.givingBankLabel.value=SITE.givingBankLabel||'';
+ bind(){const f=$('#gvForm');if(!can('settings'))f.hidden=true;f.elements.givingFunds.value=SITE.givingFunds||'General fund\nMissions\nBuilding fund';f.elements.givingCurrency.value=SITE.givingCurrency||'usd';f.elements.givingNote.value=SITE.givingNote||'';f.elements.givingBankInfo.value=SITE.givingBankInfo||'';f.elements.givingMethod.value=SITE.givingMethod==='bank'?'bank':'person';const showM=()=>{const v=f.elements.givingMethod.value;f.querySelectorAll('[data-m]').forEach(x=>{x.style.display=x.dataset.m===v?'':'none'})};f.elements.givingMethod.onchange=showM;showM();f.elements.givingInfo.value=SITE.givingInfo||'';f.elements.givingBankLink.value=SITE.givingBankLink||'';f.elements.givingBankLabel.value=SITE.givingBankLabel||'';
   f.onsubmit=e=>{e.preventDefault();const fd=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,String(v).trim()]));if(fd.givingBankLink&&!/^https:\/\/\S+$/.test(fd.givingBankLink)){toast('The bank link must start with https://');return}SITE={...SITE,...fd,id:'site',sample:false};queueOp('settings','site',SITE);toast('Giving settings saved.');setTimeout(loadGV,500)};
   $('#gvDays').value=GV.days;$('#gvDays').onchange=e=>{GV.days=+e.target.value;GV.d=null;paint();loadGV()};$('#gvExport').onclick=exportGifts;$('#gvAdd').onclick=recordGift;$('#body').onclick=e=>{const b=e.target.closest('[data-delgift]');if(b)confirmDlg('Delete this gift?','This removes the gift you recorded by hand. It cannot be undone.','Delete',async()=>{try{await api('/api/admin/giving/gift/'+encodeURIComponent(b.dataset.delgift),{method:'DELETE'});toast('Gift deleted.');loadGV()}catch(x){toast(x.message)}})};GV.d=null;loadGV()},
  body(){if(GV.err&&!GV.d)return `<div class="banner">Could not load giving: ${esc(GV.err)}</div>`;if(!GV.d)return '<div class="loading" style="min-height:30vh">Loading…</div>';return givingHTML(GV.d)}};
@@ -385,16 +388,19 @@ V.settings={shell(){return `<div class="top"><div><h1>Settings</h1><p>Your publi
   <label>Address<textarea name="address" id="s-addr" rows="2" maxlength="300"></textarea></label>
   <div class="two"><label>Public email<input type="email" name="email" id="s-email" maxlength="120"></label><label>Public phone<input type="tel" name="phone" id="s-phone" maxlength="40"></label></div>
   <div><button type="submit" class="btn p">Save website details</button></div></div></form>
- <section class="panel"><h2>Admin accounts</h2><p>People who can sign in here and manage ministries, volunteers and schedules.</p><div class="ulist" id="ulist"><span class="muted">Loading…</span></div>
-  <form id="userForm" class="form"><div class="three"><label>Name<input name="name" id="n-name" required maxlength="80"></label><label>Email<input type="email" name="email" id="n-email" required maxlength="120"></label><label>Temporary password<input type="text" name="password" id="n-pw" required minlength="8" autocomplete="new-password"></label></div><div><button type="submit" class="btn">Add admin</button></div></form></section>
+ <section class="panel" id="teamSec"><h2>Team accounts</h2><p>People who can sign in here. Each role decides what they can see and change.</p><div id="roleKey" class="muted" style="font-size:14px;margin-bottom:10px"></div><div class="ulist" id="ulist"><span class="muted">Loading…</span></div>
+  <form id="userForm" class="form"><div class="three"><label>Name<input name="name" id="n-name" required maxlength="80"></label><label>Email<input type="email" name="email" id="n-email" required maxlength="120"></label><label>Temporary password<input type="text" name="password" id="n-pw" required minlength="8" autocomplete="new-password"></label></div><label>Role<select name="role" id="n-role"></select></label><div><button type="submit" class="btn">Add team member</button></div></form></section>
  <form class="panel" id="pwForm"><h2>Your password</h2><p>Changing it signs you out everywhere else.</p><div class="form"><div class="two"><label>Current password<input type="password" name="current" id="pw-cur" required autocomplete="current-password"></label><label>New password<input type="password" name="next" id="pw-new" required minlength="8" autocomplete="new-password"></label></div><div><button type="submit" class="btn">Change password</button></div></div></form>
- <section class="panel"><h2>Data</h2><p>Load a sample church to try things out, or remove everything to start fresh.</p><div id="body"></div></section>`},
+ <section class="panel" id="dataSec"><h2>Data</h2><p>Load a sample church to try things out, or remove everything to start fresh.</p><div id="body"></div></section>`},
  bind(){
   const f=$('#siteForm');for(const [k,v] of Object.entries({name:SITE.name,tagline:SITE.tagline,about:SITE.about,services:SITE.services,address:SITE.address,email:SITE.email,phone:SITE.phone}))f.elements[k].value=v||'';
   f.onsubmit=e=>{e.preventDefault();const fd=new FormData(f);SITE={...SITE,...Object.fromEntries([...fd].map(([k,v])=>[k,String(v).trim()])),id:'site',sample:false};queueOp('settings','site',SITE);toast('Website details saved.')};
-  const loadUsers=async()=>{try{const d=await api('/api/admin/users');$('#ulist').innerHTML=d.users.map(u=>`<div class="person"><span class="av" style="--c:${pcolor('u'+u.id)}">${esc(initials(u.name))}</span><div>${esc(u.name)}${u.id===d.me.id?' <span class="kind">You</span>':''}<small>${esc(u.email)}</small></div>${u.id===d.me.id?'':`<button type="button" class="btn s d" data-du="${esc(u.id)}">Remove</button>`}</div>`).join('')}catch(e){$('#ulist').textContent=e.message}};
+  const loadUsers=async()=>{try{const d=await api('/api/admin/users');const rs=d.roles;$('#n-role').innerHTML=Object.entries(rs).map(([k,v])=>`<option value="${k}" ${k==='coordinator'?'selected':''}>${esc(v.label)}</option>`).join('');$('#roleKey').innerHTML=Object.values(rs).map(v=>`<b>${esc(v.label)}:</b> ${esc(v.desc)}`).join('<br>');
+    $('#ulist').innerHTML=d.users.map(u=>`<div class="person"><span class="av" style="--c:${pcolor('u'+u.id)}">${esc(initials(u.name))}</span><div>${esc(u.name)}${u.id===d.me.id?' <span class="kind">You</span>':''}<small>${esc(u.email)}</small></div>${u.id===d.me.id?`<span class="muted">${esc(rs[u.role]?.label||u.role)}</span>`:`<select data-ur="${esc(u.id)}" style="width:auto" aria-label="Role for ${esc(u.name)}">${Object.entries(rs).map(([k,v])=>`<option value="${k}" ${k===u.role?'selected':''}>${esc(v.label)}</option>`).join('')}</select><button type="button" class="btn s d" data-du="${esc(u.id)}">Remove</button>`}</div>`).join('')}catch(e){$('#ulist').textContent=e.message}};
   loadUsers();
-  $('#ulist').onclick=e=>{const b=e.target.closest('[data-du]');if(b)confirmDlg('Remove this admin?','They will no longer be able to sign in.','Remove',async()=>{try{await api('/api/admin/users/'+b.dataset.du,{method:'DELETE'});toast('Admin removed.');loadUsers()}catch(err){toast(err.message)}})};
+  if(!can('settings'))$('#siteForm').hidden=true;if(!can('team')){$('#teamSec').hidden=true;$('#dataSec').hidden=true}
+  $('#ulist').onchange=async e=>{const r=e.target.closest('[data-ur]');if(!r)return;try{await api('/api/admin/users/'+r.dataset.ur+'/role',{method:'POST',body:JSON.stringify({role:r.value})});toast('Role changed. They will need to sign in again.')}catch(err){toast(err.message);loadUsers()}};
+  $('#ulist').onclick=e=>{const b=e.target.closest('[data-du]');if(b)confirmDlg('Remove this person?','They will no longer be able to sign in.','Remove',async()=>{try{await api('/api/admin/users/'+b.dataset.du,{method:'DELETE'});toast('Removed.');loadUsers()}catch(err){toast(err.message)}})};
   $('#userForm').onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));try{await api('/api/admin/users',{method:'POST',body:JSON.stringify(fd)});e.target.reset();toast(fd.name+' can now sign in. Share the temporary password with them.');loadUsers()}catch(err){toast(err.message)}};
   $('#pwForm').onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));try{await api('/api/admin/password',{method:'POST',body:JSON.stringify(fd)});e.target.reset();toast('Password changed.')}catch(err){toast(err.message)}};
   $('#body').addEventListener('click',e=>{if(e.target.closest('#resetBtn'))confirmDlg('Clear all data?','This deletes every ministry, volunteer and shift for everyone. You can undo right after.','Clear everything',()=>undoable('All data cleared.',()=>{for(const c of SCHED)for(const id of [...S[c].keys()])del(c,id)}))})},
@@ -439,6 +445,7 @@ setInterval(()=>{if(cur==='checkin'&&!document.hidden)loadCI()},15000);
 
 let cur=null,raf=0;
 function route(){const h=location.hash.slice(1);st.view=V[h]?h:'today';
+  if(mode!=='loading'&&!canView(st.view)){const first=['today','members','giving','analytics','settings'].find(canView)||'settings';if(location.hash!=='#'+first){location.hash='#'+first;return}st.view=first}
   for(const a of document.querySelectorAll('#nav a'))a.classList.toggle('on',a.dataset.v===st.view);
   if(mode==='loading')return;cur=st.view;main.innerHTML=V[cur].shell();V[cur].bind();draw();scrollTo(0,0)}
 function draw(){if(mode==='loading'||!cur)return;const b=$('#body');if(!b)return;const y=scrollY;b.innerHTML=V[cur].body();scrollTo(0,y);$('#loadSample')&&($('#loadSample').onclick=loadSample);if(dlg.open&&dlgRefresh)dlgRefresh()}
@@ -450,8 +457,9 @@ $('#logoutBtn').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST
 
 /* ---------- boot ---------- */
 async function reloadAll(){
-  try{const d=await api('/api/admin/data');for(const c of COLS)S[c]=new Map((d[c]||[]).map(o=>[o.id,o]));SITE=d.site||{};ME=d.me;
-    $('#mode').textContent='Signed in as '+ME.name;
+  try{const d=await api('/api/admin/data');for(const c of COLS)S[c]=new Map((d[c]||[]).map(o=>[o.id,o]));SITE=d.site||{};ME=d.me;if(d.perms){PERMS=d.perms;ROLES=d.roles||{}}
+    for(const a of document.querySelectorAll('#nav a[data-v]'))a.hidden=!canView(a.dataset.v);
+    $('#mode').textContent='Signed in as '+ME.name+' · '+PERMS.label;
     if(mode==='loading'){mode='api';route()}else paint()}
   catch(e){if(mode==='loading')main.innerHTML=`<div class="loading">Could not load data: ${esc(e.message)}. Retrying…</div>`;setTimeout(reloadAll,4000)}}
 function listen(){

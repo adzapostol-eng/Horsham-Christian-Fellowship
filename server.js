@@ -7,6 +7,7 @@ const { docs, users, sessions } = require('./lib/db');
 const analytics = require('./lib/analytics');
 const giving = require('./lib/giving');
 const checkin = require('./lib/checkin');
+const roles = require('./lib/roles');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
@@ -69,8 +70,10 @@ const trk = (req, o) => analytics.track({ ip: ip(req), ua: req.headers['user-age
 /* ---------- live updates for signed-in admins (Server-Sent Events) ---------- */
 const streams = new Set();
 function broadcast(ops, origin) {
-  const msg = `data: ${JSON.stringify({ ops, origin })}\n\n`;
-  for (const s of streams) s.write(msg);
+  for (const s of streams) {
+    const mine = ops.filter(o => roles.canRead(s.role, o.col)); // each person only hears about data their role may read
+    if (mine.length) s.write(`data: ${JSON.stringify({ ops: mine, origin })}\n\n`);
+  }
 }
 setInterval(() => { for (const s of streams) s.write(': ping\n\n'); }, 25000).unref();
 
@@ -250,8 +253,14 @@ async function api(req, res, url) {
   if (!me) return send(res, 401, { error: 'Please sign in.' });
   if (m !== 'GET' && req.headers['x-requested-with'] !== 'flock') return send(res, 403, { error: 'Bad request origin.' });
 
+  const need = p.startsWith('/api/admin/giving') ? ['giving'] : p.startsWith('/api/admin/analytics') ? ['analytics'] : p.startsWith('/api/admin/checkin') ? ['schedule', 'desk'] : p === '/api/admin/attend/scan' ? ['people', 'desk'] : p.startsWith('/api/admin/users') ? ['team'] : null;
+  if (need && !roles.can(me.role, ...need)) return send(res, 403, { error: 'Your role does not allow this.' });
+  if (p === '/api/admin/checkin/badges' && url.searchParams.get('kind') === 'members' && !roles.can(me.role, 'people', 'desk')) return send(res, 403, { error: 'Your role does not allow this.' });
+
   if (p === '/api/admin/data' && m === 'GET') {
-    return send(res, 200, { units: docs.all('units'), people: docs.all('people'), slots: docs.all('slots'), members: docs.all('members'), families: docs.all('families'), groups: docs.all('groups'), events: docs.all('events'), attendance: docs.all('attendance'), site: docs.site(), me });
+    const out = { site: docs.site(), me, perms: { role: me.role, label: roles.ROLES[me.role]?.label || me.role, caps: roles.caps(me.role) }, roles: Object.fromEntries(Object.entries(roles.ROLES).map(([k, v]) => [k, { label: v.label, desc: v.desc }])) };
+    for (const c of ['units', 'people', 'slots', 'members', 'families', 'groups', 'events', 'attendance']) out[c] = roles.canRead(me.role, c) ? docs.all(c) : [];
+    return send(res, 200, out);
   }
   if (p === '/api/admin/giving' && m === 'GET') {
     const days = Math.min(365, Math.max(7, parseInt(url.searchParams.get('days'), 10) || 90));
@@ -312,6 +321,7 @@ async function api(req, res, url) {
   if (p === '/api/admin/events' && m === 'GET') {
     res.writeHead(200, { ...SECURITY, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 3000\n\n');
+    res.role = me.role;
     streams.add(res);
     req.on('close', () => streams.delete(res));
     return;
@@ -321,6 +331,7 @@ async function api(req, res, url) {
     const ops = Array.isArray(b.ops) ? b.ops.slice(0, 2000) : [];
     for (const o of ops) {
       if (!ADMIN_COLS.has(o.col) || typeof o.id !== 'string' || !o.id || o.id.length > 120) return send(res, 400, { error: 'Bad operation.' });
+      if (!roles.canWrite(me.role, o.col)) return send(res, 403, { error: 'Your role does not allow changing this.' });
       if (o.data != null && (typeof o.data !== 'object' || Array.isArray(o.data))) return send(res, 400, { error: 'Bad document.' });
       if (o.data && JSON.stringify(o.data).length > 2e5) return send(res, 413, { error: 'Document too large.' });
     }
@@ -331,17 +342,31 @@ async function api(req, res, url) {
     broadcast(applied, clean(b.client, 60));
     return send(res, 200, { ok: true, count: applied.length });
   }
-  if (p === '/api/admin/users' && m === 'GET') return send(res, 200, { users: users.list(), me });
+  if (p === '/api/admin/users' && m === 'GET') return send(res, 200, { users: users.list(), me, roles: Object.fromEntries(Object.entries(roles.ROLES).map(([k, v]) => [k, { label: v.label, desc: v.desc }])) });
   if (p === '/api/admin/users' && m === 'POST') {
     const b = await readJson(req, 1e4);
-    const name = clean(b.name, 80), email = clean(b.email, 120);
+    const name = clean(b.name, 80), email = clean(b.email, 120), role = roles.valid(b.role) ? b.role : 'coordinator';
     if (!name || !emailOk(email) || String(b.password || '').length < 8) return send(res, 400, { error: 'Give a name, a valid email and a temporary password of at least 8 characters.' });
-    try { users.create(name, email, String(b.password)); } catch { return send(res, 409, { error: 'Someone already uses that email.' }); }
+    try { users.create(name, email, String(b.password), role); } catch { return send(res, 409, { error: 'Someone already uses that email.' }); }
+    return send(res, 200, { ok: true });
+  }
+  const rl = p.match(/^\/api\/admin\/users\/(\d+)\/role$/);
+  if (rl && m === 'POST') {
+    const b = await readJson(req, 1000), id = Number(rl[1]);
+    if (!roles.valid(b.role)) return send(res, 400, { error: 'Unknown role.' });
+    if (id === me.id) return send(res, 400, { error: 'You cannot change your own role. Ask another administrator.' });
+    const target = users.byId(id);
+    if (!target) return send(res, 404, { error: 'Person not found.' });
+    if (target.role === 'admin' && b.role !== 'admin' && users.admins() <= 1) return send(res, 400, { error: 'There must be at least one administrator.' });
+    users.setRole(id, b.role);
+    sessions.endForUser(id, ''); // they sign in again and get the new access
     return send(res, 200, { ok: true });
   }
   const del = p.match(/^\/api\/admin\/users\/(\d+)$/);
   if (del && m === 'DELETE') {
     if (Number(del[1]) === me.id) return send(res, 400, { error: 'You cannot remove yourself.' });
+    const target = users.byId(Number(del[1]));
+    if (target?.role === 'admin' && users.admins() <= 1) return send(res, 400, { error: 'There must be at least one administrator.' });
     users.remove(Number(del[1]));
     return send(res, 200, { ok: true });
   }

@@ -88,6 +88,20 @@ Besides the website and volunteer scheduling, the admin includes the basics of a
 
 Public pages never show people's names or contact details. Sign-up forms have a spam trap and are rate limited.
 
+## Roles
+
+Under **Settings → Team accounts** an administrator adds people and gives each a role. The server enforces the role on every request, and people only receive live updates for data their role can read.
+
+| Role | Can do |
+| --- | --- |
+| Administrator | Everything, including team accounts, website details and data |
+| Pastor / staff | Scheduling, people, groups, events, messages, giving, analytics and website details |
+| Volunteer coordinator | Ministries, volunteers, shifts and volunteer check-in |
+| Treasurer | Giving records and analytics only |
+| Welcome desk | Attendance and check-in; can add visitors; cannot edit people or see giving |
+
+The first account created is an administrator, and so are accounts from before roles existed. You cannot change your own role, and the last administrator cannot be demoted or removed. Changing someone's role signs them out so the new access applies.
+
 ## Check-in and check-out
 
 Every volunteer gets a personal QR code. Under **Check-in → Print QR badges**, print the cards and hand them out (a lost card can be replaced with "New code", which stops the old one working).
