@@ -92,11 +92,11 @@ const IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const brandImg = kind => { const b = docs.get('settings', 'brand') || {}, d = b[kind]; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? { d, v: String(b.v || '') } : null; };
 // Photos for the home page sections, one settings document per section (key "homepic-<name>").
 // Editable text for the home page sections, sent to the public site.
-const SECTION_TEXT = ['welcomeTitle', 'welcomeText', 'wantTitle', 'wantText', 'missionTitle', 'missionText', 'partnerTitle', 'partnerText', 'teamTitle', 'lifeTitle', 'watchTitle', 'watchText', 'watchLink'];
+const SECTION_TEXT = ['welcomeTitle', 'welcomeText', 'wantTitle', 'wantText', 'missionTitle', 'missionText', 'partnerTitle', 'partnerText', 'teamTitle', 'lifeTitle', 'watchTitle', 'watchText', 'watchLink', 'watchSchedule', 'watchShowSchedule'];
 for (let i = 1; i <= 3; i++) SECTION_TEXT.push('value' + i + 'Title', 'value' + i + 'Text', 't' + i + 'Quote', 't' + i + 'Name');
 for (let i = 1; i <= 4; i++) SECTION_TEXT.push('team' + i + 'Name', 'team' + i + 'Role');
 for (let i = 1; i <= 5; i++) SECTION_TEXT.push('faq' + i + 'Q', 'faq' + i + 'A');
-const HOME_PICS = ['mission', 'partner', 'team1', 'team2', 'team3', 'team4', 'life1', 'life2', 'life3', 'life4'];
+const HOME_PICS = ['watch', 'mission', 'partner', 'team1', 'team2', 'team3', 'team4', 'life1', 'life2', 'life3', 'life4'];
 const homePic = key => { const d = (docs.get('settings', 'homepic-' + key) || {}).d; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? d : null; };
 function sendBrand(req, res, kind) {
   const img = brandImg(kind); if (!img) return send(res, 404, { error: 'No image' });

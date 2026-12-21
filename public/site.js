@@ -169,8 +169,9 @@ R.home = () => {
   if (okLink) { wl.href = SITE.watchLink; wl.textContent = 'Watch live ↗'; wl.hidden = false; }
   else if (STAFF) { wl.removeAttribute('href'); wl.textContent = 'Add a live stream link (YouTube or Facebook)'; wl.hidden = false; }
   else wl.hidden = true;
-  const emb = streamEmbed(SITE.watchLink), vb = $('#vbox');
-  if (vb && STAFF) { vb.dataset.edit = 'watchLink'; vb.classList.remove('live'); vb.innerHTML = `<span class="play"></span><span class="vtext">${okLink ? 'Live stream: ' + esc(SITE.watchLink) : 'Click here to set the live stream link (YouTube or Facebook)'}</span>`; }
+  const emb = streamEmbed(SITE.watchLink), vb = $('#vbox'), HOME_PICS_ON = window.HOME_PICS_ON || [];
+  if (vb && STAFF) { vb.dataset.editWatch = '1'; vb.classList.remove('live'); vb.innerHTML = `<span class="play"></span><span class="vtext">${okLink ? 'Live stream: ' + esc(SITE.watchLink) : 'Click here to set the live stream link (YouTube or Facebook)'}</span>`; }
+  else if (vb && !emb) { const sch = SITE.watchShowSchedule !== 'false' && SITE.watchSchedule ? `<span class="vsch">${esc(SITE.watchSchedule)}</span>` : ''; vb.innerHTML = `<span class="play"></span><span class="vtext">${esc(SITE.watchText || 'Stream our services live or watch past messages')}</span>${sch}`; if (HOME_PICS_ON.includes('watch')) { vb.style.backgroundImage = 'url(/homepic/watch?v=' + Date.now() + ')'; vb.classList.add('has-thumb'); } }
   else if (vb && emb) { vb.classList.add('live'); vb.innerHTML = `<iframe src="${esc(emb)}" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`; }
   for (let i = 1; i <= 4; i++) { $('#team' + i + 'Name').textContent = SITE['team' + i + 'Name'] || 'Team member'; $('#team' + i + 'Role').textContent = SITE['team' + i + 'Role'] || 'Role'; }
   for (const k of (window.HOME_PICS_ON || [])) { const img = document.querySelector(`[data-photo="${k}"]`); if (img) { img.src = '/homepic/' + k + '?v=' + Date.now(); img.hidden = false; img.parentElement.classList.add('has-pic'); } }
@@ -323,6 +324,23 @@ function editField(k) {
     setTimeout(() => { const f = window.parent.document.getElementById('wsFrame'); if (f) f.src = f.src; }, 700);
   } });
 }
+// Watch online panel: title, subtitle, stream link, schedule, thumbnail.
+function editWatch() {
+  const S0 = STAFF.getSite(), inp = (label, name, val, max, extra = '') => `<label>${label}<input name="${name}" maxlength="${max}" value="${esc(val)}" ${extra}></label>`;
+  STAFF.openDlg('Watch online', `${inp('Title', 't', S0.watchTitle || 'Watch online', 80)}${inp('Subtitle', 'st', S0.watchText || '', 200)}${inp('Live stream link', 'link', S0.watchLink || '', 500, 'placeholder="https://"')}<p class="muted" style="margin:-4px 0 10px;font-size:13px">Paste a YouTube or Facebook channel, live or video link. The player appears while the stream is live.</p>${inp('Schedule', 'sch', S0.watchSchedule || '', 80)}<label style="display:flex;gap:8px;align-items:center;margin:6px 0 12px"><input type="checkbox" name="show" ${S0.watchShowSchedule === 'false' ? '' : 'checked'} style="width:18px;height:18px;margin:0"> Show schedule</label><label>Thumbnail <span class="muted" style="font-weight:500">shown when no stream is live</span><input type="file" name="f" accept="image/png,image/jpeg,image/webp"></label><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="rm" style="width:18px;height:18px;margin:0"> Remove thumbnail</label>`, { ok: 'Save', onOk: fd => {
+    const link = String(fd.get('link') || '').trim();
+    if (link && !/^https:\/\//.test(link)) { alert('The link must start with https://'); return false; }
+    STAFF.setSite({ ...STAFF.getSite(), watchTitle: String(fd.get('t') || '').trim(), watchText: String(fd.get('st') || '').trim(), watchLink: link, watchSchedule: String(fd.get('sch') || '').trim(), watchShowSchedule: fd.get('show') === 'on' ? 'true' : 'false' });
+    const reload = () => setTimeout(() => { const fr = window.parent.document.getElementById('wsFrame'); if (fr) fr.src = fr.src; }, 900);
+    const f = fd.get('f');
+    if (fd.get('rm') === 'on') { STAFF.queueOp('settings', 'homepic-watch', { id: 'homepic-watch', d: '', v: Date.now() }); reload(); }
+    else if (f && f.size) {
+      const fr = new FileReader();
+      fr.onload = () => { const im = new Image(); im.onerror = () => alert('That file is not a picture we can read.'); im.onload = () => { let d = ''; for (const [w, q] of [[1200, 0.85], [1000, 0.8], [800, 0.75], [640, 0.7]]) { const sc = Math.min(1, w / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', q); if (d.length < 180000) break; } if (d.length < 180000) { STAFF.queueOp('settings', 'homepic-watch', { id: 'homepic-watch', d, v: Date.now() }); } reload(); }; im.src = fr.result; };
+      fr.readAsDataURL(f);
+    } else reload();
+  } });
+}
 // Photo for a home page section: upload (resized to 1200px JPEG) or remove.
 function editPhoto(k) {
   STAFF.openDlg('Section photo', `<label>Picture <span class="muted" style="font-weight:500">PNG, JPEG or WebP</span><input type="file" name="f" accept="image/png,image/jpeg,image/webp"></label><label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" name="rm" style="width:18px;height:18px;margin:0"> Remove the photo</label><p class="muted" style="margin:10px 0 0">Saved for everyone right away.</p>`, { ok: 'Save', onOk: fd => {
@@ -349,8 +367,9 @@ function staffBar() {
   bar.onclick = e => { const b = e.target.closest('[data-manage]'); if (b) window.parent.location.hash = b.dataset.manage; };
   document.addEventListener('click', e => {
     if (e.target.closest('#editBar')) return;
-    const t = e.target.closest('[data-edit-photo],[data-edit],[data-edit-unit],[data-edit-member],[data-edit-slot],[data-edit-event],[data-edit-group]'); if (!t) return;
+    const t = e.target.closest('[data-edit-watch],[data-edit-photo],[data-edit],[data-edit-unit],[data-edit-member],[data-edit-slot],[data-edit-event],[data-edit-group]'); if (!t) return;
     e.preventDefault(); e.stopPropagation();
+    if (t.dataset.editWatch) return editWatch();
     if (t.dataset.editPhoto) return editPhoto(t.dataset.editPhoto);
     if (t.dataset.edit) return editField(t.dataset.edit);
     if (t.dataset.editUnit) { const u = STAFF.S.units.get(t.dataset.editUnit); if (u) { reloadWhenClosed(); STAFF.unitForm(u); } return; }
