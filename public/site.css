@@ -275,3 +275,11 @@ body.editing .pic{outline:2px dashed var(--orange);outline-offset:3px;cursor:poi
 .loop{background:#fff}
 .contact{background:#f5f7fb}
 footer{background:var(--navy)}
+
+/* ---- home page always uses the light design, even in dark mode ---- */
+body[data-page=home]{color-scheme:light}
+body[data-page=home] .btn.o{color:var(--ink2);border-color:currentColor}
+body[data-page=home] .hero .btn.o,body[data-page=home] .dark .btn.o{color:#fff}
+body[data-page=home] .band .lede{color:#5b6478}
+body[data-page=home] .dark .lede,body[data-page=home] .hero .lede{color:#dfe6f5}
+body[data-page=home] .empty{background:#f6f3f1;color:#5b6478}
