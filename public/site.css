@@ -182,3 +182,4 @@ body.editing [data-edit]:hover{background:#ff7a5c22}
 #editBar button{background:#ff7a5c;color:#fff;border:0;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer}
 body.editing [data-edit-unit],body.editing [data-edit-member]{outline:2px dashed #ff7a5c;outline-offset:4px;border-radius:4px;cursor:pointer}
 body.editing [data-edit-slot]{outline:2px dashed #ff7a5c;outline-offset:4px;border-radius:4px;cursor:pointer}
+body.editing [data-edit-event],body.editing [data-edit-group]{outline:2px dashed #ff7a5c;outline-offset:4px;border-radius:4px;cursor:pointer}

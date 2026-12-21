@@ -138,7 +138,8 @@ R.home = () => {
   $('#about').textContent = SITE.about || '';
   $('#vTimes').textContent = lines(SITE.services).join('\n') || 'Service times coming soon';
   const dl = [['Where', SITE.address], ['Email', SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, true], ['Phone', SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`, true]].filter(x => x[1]);
-  $('#vInfo').innerHTML = dl.length ? dl.map(([k, v, raw]) => `<div><dt>${k}</dt><dd${k === 'Where' ? ' data-edit="address"' : ''}>${raw ? v : esc(v)}</dd></div>`).join('') : '<div><dt>Contact</dt><dd>Add your address, email and phone in the admin settings.</dd></div>';
+  const EDK = { Where: 'address', Email: 'email', Phone: 'phone' };
+  $('#vInfo').innerHTML = dl.length ? dl.map(([k, v, raw]) => `<div><dt>${k}</dt><dd${EDK[k] ? ` data-edit="${EDK[k]}"` : ''}>${raw ? v : esc(v)}</dd></div>`).join('') : '<div><dt>Contact</dt><dd>Add your address, email and phone in the admin settings.</dd></div>';
 };
 R.serve = () => {
   const sel = $('#fMin'), q = $('#fQ');
@@ -163,13 +164,13 @@ R.give = () => {
   const box = $('#giveBox');
   if (GIV.mode === 'none') { box.innerHTML = '<div class="empty">Please ask a member of our team how to give.</div>'; return; }
   const lead = GIV.mode === 'bank' ? 'Thank you for supporting our church family. You can give by bank:' : 'Thank you for supporting our church family. You can give in person:';
-  box.innerHTML = `<p style="margin-top:0">${esc(GIV.note || lead)}</p>${GIV.info ? `<div class="gbox" style="white-space:pre-wrap;line-height:1.7">${esc(GIV.info)}</div>` : ''}${GIV.mode === 'bank' && /^https:\/\//.test(GIV.bankLink || '') ? `<p><a class="btn" href="${esc(GIV.bankLink)}" rel="noopener">${esc(GIV.bankLabel || 'Give through my bank')}</a></p>` : ''}`;
+  box.innerHTML = `<p style="margin-top:0" data-edit="givingNote">${esc(GIV.note || lead)}</p>${GIV.info ? `<div class="gbox" style="white-space:pre-wrap;line-height:1.7" data-edit="${GIV.mode === 'bank' ? 'givingBankInfo' : 'givingInfo'}">${esc(GIV.info)}</div>` : ''}${GIV.mode === 'bank' && /^https:\/\//.test(GIV.bankLink || '') ? `<p><a class="btn" href="${esc(GIV.bankLink)}" rel="noopener" data-edit="givingBankLabel">${esc(GIV.bankLabel || 'Give through my bank')}</a></p>` : ''}`;
 };
 R.events = () => {
-  $('#evList').innerHTML = EVS.length ? EVS.map(e => { const d = parse(e.date); return `<article class="op"><div class="cal"><small>${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</small><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</small></div><div><h3>${esc(e.title)}</h3><div class="meta">${esc(fmtTime(e.start))}${e.end ? '–' + esc(fmtTime(e.end)) : ''}${e.location ? ' · ' + esc(e.location) : ''}</div>${e.description ? `<p style="margin:0 0 10px;white-space:pre-wrap">${esc(e.description)}</p>` : ''}<div class="row">${e.register ? (e.spots === 0 ? '<span class="spots">Full</span>' : `<span class="spots">${e.spots === null ? 'Open to all' : e.spots + ' spot' + (e.spots === 1 ? '' : 's') + ' left'}</span><button type="button" class="btn s" data-reg="${esc(e.id)}">Sign up</button>`) : '<span class="spots">Just turn up</span>'}</div></div></article>`; }).join('') : '<div class="empty">No events are planned right now. Please check back soon.</div>';
+  $('#evList').innerHTML = EVS.length ? EVS.map(e => { const d = parse(e.date); return `<article class="op"><div class="cal"><small>${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</small><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</small></div><div><h3 data-edit-event="${esc(e.id)}">${esc(e.title)}</h3><div class="meta">${esc(fmtTime(e.start))}${e.end ? '–' + esc(fmtTime(e.end)) : ''}${e.location ? ' · ' + esc(e.location) : ''}</div>${e.description ? `<p style="margin:0 0 10px;white-space:pre-wrap">${esc(e.description)}</p>` : ''}<div class="row">${e.register ? (e.spots === 0 ? '<span class="spots">Full</span>' : `<span class="spots">${e.spots === null ? 'Open to all' : e.spots + ' spot' + (e.spots === 1 ? '' : 's') + ' left'}</span><button type="button" class="btn s" data-reg="${esc(e.id)}">Sign up</button>`) : '<span class="spots">Just turn up</span>'}</div></div></article>`; }).join('') : '<div class="empty">No events are planned right now. Please check back soon.</div>';
 };
 R.groups = () => {
-  $('#grList').innerHTML = GRS.length ? GRS.map(g => `<article class="op" style="grid-template-columns:1fr"><div><h3>${esc(g.name)}</h3><div class="meta">${esc([g.day, g.time && fmtTime(g.time), g.place].filter(Boolean).join(' · '))}</div>${g.description ? `<p style="margin:0 0 10px;white-space:pre-wrap">${esc(g.description)}</p>` : ''}<div class="row"><span></span><button type="button" class="btn s" data-grp="${esc(g.id)}">Ask to join</button></div></div></article>`).join('') : '<div class="empty">No groups are open for sign-up right now.</div>';
+  $('#grList').innerHTML = GRS.length ? GRS.map(g => `<article class="op" style="grid-template-columns:1fr"><div><h3 data-edit-group="${esc(g.id)}">${esc(g.name)}</h3><div class="meta">${esc([g.day, g.time && fmtTime(g.time), g.place].filter(Boolean).join(' · '))}</div>${g.description ? `<p style="margin:0 0 10px;white-space:pre-wrap">${esc(g.description)}</p>` : ''}<div class="row"><span></span><button type="button" class="btn s" data-grp="${esc(g.id)}">Ask to join</button></div></div></article>`).join('') : '<div class="empty">No groups are open for sign-up right now.</div>';
 };
 function simpleForm(title, summary, extra, button, path, extraBody, okText) {
   dlg.innerHTML = `<form><div class="dh"><h2 style="font-size:28px">${esc(title)}</h2><button type="button" class="x" data-x aria-label="Close">✕</button></div><div class="summary">${summary}</div>${personFieldsFn()}${extra}<p class="msg bad" role="alert"></p><button type="submit" class="btn">${esc(button)}</button></form>`;
@@ -270,14 +271,15 @@ async function refreshOps() { try { OPS = await (await fetch('/api/public/opport
 
 /* ---------- live editing: staff see this inside the Edit website preview ---------- */
 const STAFF = (() => { try { return window.self !== window.top && window.parent && window.parent.APP && window.parent.APP.can ? window.parent.APP : null; } catch { return null; } })();
-const EDIT_FIELDS = { name: ['Church name', 'text', 80], tagline: ['Tagline', 'text', 140], about: ['About us', 'area', 1500], services: ['Service times (one per line)', 'area', 500], address: ['Address', 'area', 300] };
+const EDIT_FIELDS = { name: ['Church name', 'text', 80], tagline: ['Tagline', 'text', 140], about: ['About us', 'area', 1500], services: ['Service times (one per line)', 'area', 500], address: ['Address', 'area', 300], email: ['Public email', 'text', 120], phone: ['Public phone', 'text', 40], givingNote: ['Giving note', 'area', 300], givingInfo: ['How to give in person', 'area', 2000], givingBankInfo: ['Bank details', 'area', 2000], givingBankLabel: ['Bank button text', 'text', 40], givingBankLink: ['Bank or payment link (https://)', 'text', 500] };
 const MANAGE = { home: ['website', 'Edit website'], ministries: ['ministries', 'Ministries'], serve: ['schedule', 'Schedule'], team: ['team', 'Our team'], events: ['events', 'Events'], groups: ['groups', 'Groups'], give: ['giving', 'Giving'] };
 function editField(k) {
-  const [label, kind, max] = EDIT_FIELDS[k], v = SITE[k] || '';
+  const [label, kind, max] = EDIT_FIELDS[k], v = STAFF.getSite()[k] || '';
   const input = kind === 'area' ? `<textarea name="v" rows="5" maxlength="${max}">${esc(v)}</textarea>` : `<input name="v" maxlength="${max}" value="${esc(v)}">`;
   STAFF.openDlg('Edit ' + label.toLowerCase(), `<label>${esc(label)}${input}</label><p class="muted" style="margin:10px 0 0">Saved for everyone right away.</p>`, { ok: 'Save', onOk: fd => {
     const val = String(fd.get('v') || '').trim();
     if (k === 'name' && !val) return false;
+    if (k === 'givingBankLink' && val && !/^https:\/\/\S+$/.test(val)) { alert('The bank link must start with https://'); return false; }
     STAFF.setSite({ ...STAFF.getSite(), [k]: val });
     setTimeout(() => { const f = window.parent.document.getElementById('wsFrame'); if (f) f.src = f.src; }, 700);
   } });
@@ -297,10 +299,12 @@ function staffBar() {
   bar.onclick = e => { const b = e.target.closest('[data-manage]'); if (b) window.parent.location.hash = b.dataset.manage; };
   document.addEventListener('click', e => {
     if (e.target.closest('#editBar')) return;
-    const t = e.target.closest('[data-edit],[data-edit-unit],[data-edit-member],[data-edit-slot]'); if (!t) return;
+    const t = e.target.closest('[data-edit],[data-edit-unit],[data-edit-member],[data-edit-slot],[data-edit-event],[data-edit-group]'); if (!t) return;
     e.preventDefault(); e.stopPropagation();
     if (t.dataset.edit) return editField(t.dataset.edit);
     if (t.dataset.editUnit) { const u = STAFF.S.units.get(t.dataset.editUnit); if (u) { reloadWhenClosed(); STAFF.unitForm(u); } return; }
+    if (t.dataset.editEvent) { reloadWhenClosed(); STAFF.openEvent(t.dataset.editEvent); return; }
+    if (t.dataset.editGroup) { reloadWhenClosed(); STAFF.openGroup(t.dataset.editGroup); return; }
     if (t.dataset.editSlot) { const sl = STAFF.S.slots.get(t.dataset.editSlot); if (sl) { reloadWhenClosed(); STAFF.shiftForm(sl); } return; }
     if (t.dataset.editMember) { reloadWhenClosed(); STAFF.openMember(t.dataset.editMember, { team: true }); }
   }, true);

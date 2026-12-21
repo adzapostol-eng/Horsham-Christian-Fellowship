@@ -3,6 +3,8 @@
 {
 const A = window.APP;
 A.openMember = (id, preset) => openMember(id, preset);
+A.openEvent = id => openEvent(id);
+A.openGroup = id => openGroup(id);
 const { $, esc, uid, iso, parse, addDays, today, fmtDay, fmtTime, S, put, del, api, toast, openDlg, confirmDlg, closeDlg, undoable, stat, csv, download, paint, V, queueOp, uname, descIds, BK } = A;
 
 const STATUS_BASE = { member: 'Member', regular: 'Regular attender', visitor: 'Visitor', child: 'Child', inactive: 'Inactive' };
