@@ -90,6 +90,9 @@ function unitColor(units, id) { let u = units.get(id), g = 0; while (u && g++ < 
 // Church logo and banner: uploaded images kept as data URLs in the "brand" settings document, served as plain images.
 const IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const brandImg = kind => { const b = docs.get('settings', 'brand') || {}, d = b[kind]; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? { d, v: String(b.v || '') } : null; };
+// Photos for the home page sections, one settings document per section (key "homepic-<name>").
+const HOME_PICS = ['mission', 'partner'];
+const homePic = key => { const d = (docs.get('settings', 'homepic-' + key) || {}).d; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? d : null; };
 function sendBrand(req, res, kind) {
   const img = brandImg(kind); if (!img) return send(res, 404, { error: 'No image' });
   const etag = '"' + kind + '-' + img.v + '"';
@@ -121,6 +124,7 @@ function publicSite() {
   const map = new Map(units.map(u => [u.id, u]));
   return {
     layout: layoutOf(site),
+    homePics: HOME_PICS.filter(k => homePic(k)),
     brand: { eventsBanner: !!brandImg('bannerEvents'), logo: !!brandImg('logo'), banner: !!brandImg('banner'), v: String((docs.get('settings', 'brand') || {}).v || '') },
     site: { name: site.name, tagline: site.tagline, about: site.about, services: site.services, address: site.address, email: site.email, phone: site.phone },
     giving: giving.publicInfo(),
@@ -580,6 +584,12 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     if (url.pathname === '/healthz') return send(res, 200, 'ok');
+    if (url.pathname.startsWith('/homepic/') && req.method === 'GET') {
+      const key = url.pathname.slice(9), d = HOME_PICS.includes(key) ? homePic(key) : null;
+      if (!d) return send(res, 404, { error: 'No image' });
+      const mm = d.match(/^data:(image\/[a-z]+);base64,(.*)$/);
+      res.writeHead(200, { 'Content-Type': mm[1], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }); return res.end(Buffer.from(mm[2], 'base64'));
+    }
     if (url.pathname === '/brand/logo' && req.method === 'GET') return sendBrand(req, res, 'logo');
     if (url.pathname === '/brand/icon-192.png' && req.method === 'GET') return sendBrand(req, res, 'icon192');
     if (url.pathname === '/brand/favicon-16.png' && req.method === 'GET') return sendBrand(req, res, 'icon16');

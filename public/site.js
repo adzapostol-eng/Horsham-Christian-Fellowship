@@ -136,6 +136,11 @@ R.home = () => {
   $('#opsHome').innerHTML = OPS.length ? OPS.slice(0, 6).map(opCard).join('') : '<div class="empty">Every shift is covered right now. Tell us where you would like to help and we will be in touch.</div>';
   $('#minsHome').innerHTML = kids(null).map(m => `<article class="min" style="--c:${esc(m.color)}"><h3 data-edit-unit="${esc(m.id)}">${esc(m.name)}</h3>${m.description ? `<p>${esc(m.description)}</p>` : ''}${kids(m.id).length ? `<div class="chips">${kids(m.id).map(k => `<span class="chip">${esc(k.name)}</span>`).join('')}</div>` : ''}<button type="button" class="btn s" data-int="${esc(m.id)}">I'm interested</button></article>`).join('') || '<p>Ministries will appear here soon.</p>';
   $('#about').textContent = SITE.about || '';
+  $('#missionTitle').textContent = SITE.missionTitle || 'Our mission';
+  $('#missionText').textContent = SITE.missionText || 'Add your mission statement in the website editor.';
+  $('#partnerTitle').textContent = SITE.partnerTitle || 'Partner with us';
+  $('#partnerText').textContent = SITE.partnerText || 'Help us make a difference in our community.';
+  for (const k of (window.HOME_PICS_ON || [])) { const img = document.querySelector(`[data-photo="${k}"]`); if (img) { img.src = '/homepic/' + k + '?v=' + Date.now(); img.hidden = false; img.parentElement.classList.add('has-pic'); } }
   $('#vTimes').textContent = lines(SITE.services).join('\n') || 'Service times coming soon';
   const dl = [['Where', SITE.address], ['Email', SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, true], ['Phone', SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`, true]].filter(x => x[1]);
   const EDK = { Where: 'address', Email: 'email', Phone: 'phone' };
@@ -260,7 +265,7 @@ async function refreshOps() { try { OPS = await (await fetch('/api/public/opport
   try {
     const [s, o, me] = await Promise.all([fetch('/api/public/site').then(r => r.json()), fetch('/api/public/opportunities').then(r => r.json()), fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}))]);
     ME = me.visitor || null; ME_DATA = me.visitor ? me : null;
-    SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || []; HAS_TEAM = !!s.hasTeam; LAY = s.layout || LAY; BRAND = s.brand || BRAND;
+    SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || []; HAS_TEAM = !!s.hasTeam; LAY = s.layout || LAY; BRAND = s.brand || BRAND; window.HOME_PICS_ON = s.homePics || [];
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
     if (page === 'events' && BRAND.eventsBanner) { document.body.classList.add('has-events-banner'); document.documentElement.style.setProperty('--banner-events', `url(/brand/banner-events?v=${encodeURIComponent(BRAND.v)})`); }
     chrome(); staffBar(); if (BRAND.banner) { document.body.classList.add('has-banner'); document.documentElement.style.setProperty('--banner', `url(/brand/banner?v=${encodeURIComponent(BRAND.v)})`); } window.applyBrand && window.applyBrand(); tabbar(); R[page]?.();
@@ -272,7 +277,7 @@ async function refreshOps() { try { OPS = await (await fetch('/api/public/opport
 
 /* ---------- live editing: staff see this inside the Edit website preview ---------- */
 const STAFF = (() => { try { return window.self !== window.top && window.parent && window.parent.APP && window.parent.APP.can ? window.parent.APP : null; } catch { return null; } })();
-const EDIT_FIELDS = { name: ['Church name', 'text', 80], tagline: ['Tagline', 'text', 140], about: ['About us', 'area', 1500], services: ['Service times (one per line)', 'area', 500], address: ['Address', 'area', 300], email: ['Public email', 'text', 120], phone: ['Public phone', 'text', 40], givingNote: ['Giving note', 'area', 300], givingInfo: ['How to give in person', 'area', 2000], givingBankInfo: ['Bank details', 'area', 2000], givingBankLabel: ['Bank button text', 'text', 40], givingBankLink: ['Bank or payment link (https://)', 'text', 500] };
+const EDIT_FIELDS = { missionTitle: ['Mission title', 'text', 80], missionText: ['Mission text', 'area', 600], partnerTitle: ['Partner title', 'text', 80], partnerText: ['Partner text', 'area', 400], name: ['Church name', 'text', 80], tagline: ['Tagline', 'text', 140], about: ['About us', 'area', 1500], services: ['Service times (one per line)', 'area', 500], address: ['Address', 'area', 300], email: ['Public email', 'text', 120], phone: ['Public phone', 'text', 40], givingNote: ['Giving note', 'area', 300], givingInfo: ['How to give in person', 'area', 2000], givingBankInfo: ['Bank details', 'area', 2000], givingBankLabel: ['Bank button text', 'text', 40], givingBankLink: ['Bank or payment link (https://)', 'text', 500] };
 const MANAGE = { home: ['website', 'Edit website'], ministries: ['ministries', 'Ministries'], serve: ['schedule', 'Schedule'], team: ['team', 'Our team'], events: ['events', 'Events'], groups: ['groups', 'Groups'], give: ['giving', 'Giving'] };
 function editField(k) {
   const [label, kind, max] = EDIT_FIELDS[k], v = STAFF.getSite()[k] || '';
@@ -283,6 +288,17 @@ function editField(k) {
     if (k === 'givingBankLink' && val && !/^https:\/\/\S+$/.test(val)) { alert('The bank link must start with https://'); return false; }
     STAFF.setSite({ ...STAFF.getSite(), [k]: val });
     setTimeout(() => { const f = window.parent.document.getElementById('wsFrame'); if (f) f.src = f.src; }, 700);
+  } });
+}
+// Photo for a home page section: upload (resized to 1200px JPEG) or remove.
+function editPhoto(k) {
+  STAFF.openDlg('Section photo', `<label>Picture <span class="muted" style="font-weight:500">PNG, JPEG or WebP</span><input type="file" name="f" accept="image/png,image/jpeg,image/webp"></label><label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" name="rm" style="width:18px;height:18px;margin:0"> Remove the photo</label><p class="muted" style="margin:10px 0 0">Saved for everyone right away.</p>`, { ok: 'Save', onOk: fd => {
+    const f = fd.get('f'), save = d => { STAFF.queueOp('settings', 'homepic-' + k, { id: 'homepic-' + k, d, v: Date.now() }); setTimeout(() => { const fr = window.parent.document.getElementById('wsFrame'); if (fr) fr.src = fr.src; }, 900); };
+    if (fd.get('rm') === 'on') { save(''); return; }
+    if (!f || !f.size) return;
+    const fr = new FileReader();
+    fr.onload = () => { const im = new Image(); im.onerror = () => alert('That file is not a picture we can read.'); im.onload = () => { const sc = Math.min(1, 1200 / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); save(c.toDataURL('image/jpeg', 0.85)); }; im.src = fr.result; };
+    fr.readAsDataURL(f);
   } });
 }
 // After a staff dialog in the admin closes, redraw the preview so the change shows.
@@ -300,8 +316,9 @@ function staffBar() {
   bar.onclick = e => { const b = e.target.closest('[data-manage]'); if (b) window.parent.location.hash = b.dataset.manage; };
   document.addEventListener('click', e => {
     if (e.target.closest('#editBar')) return;
-    const t = e.target.closest('[data-edit],[data-edit-unit],[data-edit-member],[data-edit-slot],[data-edit-event],[data-edit-group]'); if (!t) return;
+    const t = e.target.closest('[data-edit-photo],[data-edit],[data-edit-unit],[data-edit-member],[data-edit-slot],[data-edit-event],[data-edit-group]'); if (!t) return;
     e.preventDefault(); e.stopPropagation();
+    if (t.dataset.editPhoto) return editPhoto(t.dataset.editPhoto);
     if (t.dataset.edit) return editField(t.dataset.edit);
     if (t.dataset.editUnit) { const u = STAFF.S.units.get(t.dataset.editUnit); if (u) { reloadWhenClosed(); STAFF.unitForm(u); } return; }
     if (t.dataset.editEvent) { reloadWhenClosed(); STAFF.openEvent(t.dataset.editEvent); return; }
