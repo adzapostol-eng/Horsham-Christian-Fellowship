@@ -133,11 +133,13 @@ V.team = {
   shell() { return `<div class="top"><div><h1>Meet our team</h1><p>The people shown on your public Our team page.</p></div><div class="bar"><a class="btn" href="/team" target="_blank" rel="noopener" style="text-decoration:none">View page</a><button type="button" class="btn p" id="tAdd">Add more people</button></div></div><div id="body"></div>`; },
   body() {
     const list = people().filter(m => m.onTeam).sort((a, b) => (+a.teamOrder || 99) - (+b.teamOrder || 99) || a.name.localeCompare(b.name));
-    return list.length ? `<div class="scroll"><table class="stack"><thead><tr><th></th><th>Name</th><th>Title</th><th>Order</th><th></th></tr></thead><tbody>${list.map(m => `<tr data-m="${esc(m.id)}" style="cursor:pointer"><td style="width:56px">${m.teamPhoto ? `<img src="${esc(m.teamPhoto)}" alt="" width="40" height="40" style="border-radius:50%;object-fit:cover">` : `<span class="av" style="--c:${A.pcolor(m.id)}">${esc(A.initials(m.name))}</span>`}</td><td><b>${esc(nameOf(m))}</b></td><td>${esc(m.teamTitle)}</td><td>${esc(m.teamOrder || '')}</td><td><button type="button" class="btn s g" data-off="${esc(m.id)}">Remove from page</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nobody is on the team page yet. Add your pastors, elders and leaders.</div>';
+    return list.length ? `<div class="scroll"><table class="stack"><thead><tr><th></th><th>Name</th><th>Title</th><th>Order</th><th></th></tr></thead><tbody>${list.map(m => `<tr data-m="${esc(m.id)}" style="cursor:pointer"><td style="width:56px">${m.teamPhoto ? `<img src="${esc(m.teamPhoto)}" alt="" width="40" height="40" style="border-radius:50%;object-fit:cover">` : `<span class="av" style="--c:${A.pcolor(m.id)}">${esc(A.initials(m.name))}</span>`}</td><td><b>${esc(nameOf(m))}</b></td><td>${esc(m.teamTitle)}</td><td>${esc(m.teamOrder || '')}</td><td><button type="button" class="btn s g" data-off="${esc(m.id)}">Remove from page</button></td></tr>`).join('')}</tbody></table></div><p style="margin-top:14px"><button type="button" class="btn p" id="tAdd2">+ Add more</button></p>` : '<div class="empty">Nobody is on the team page yet. Add your pastors, elders and leaders.</div><p style="text-align:center"><button type="button" class="btn p" id="tAdd2">+ Add more</button></p>';
   },
   bind() {
     $('#tAdd').onclick = addTeamMember;
+    if (new URLSearchParams(location.search).has('addteam')) { history.replaceState(null, '', '/admin#team'); setTimeout(addTeamMember, 300); }
     $('#body').onclick = e => {
+      if (e.target.closest('#tAdd2')) return addTeamMember();
       const off = e.target.closest('[data-off]'); if (off) { const m = S.members.get(off.dataset.off); undoable(nameOf(m) + ' removed from the team page.', () => put('members', { ...m, onTeam: false })); return; }
       const r = e.target.closest('[data-m]'); if (r) openMember(r.dataset.m, { team: true });
     };
