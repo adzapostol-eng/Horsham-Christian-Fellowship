@@ -399,6 +399,41 @@ V.settings={shell(){return `<div class="top"><div><h1>Settings</h1><p>Your publi
   $('#body').addEventListener('click',e=>{if(e.target.closest('#resetBtn'))confirmDlg('Clear all data?','This deletes every ministry, volunteer and shift for everyone. You can undo right after.','Clear everything',()=>undoable('All data cleared.',()=>{for(const c of COLS)for(const id of [...S[c].keys()])del(c,id)}))})},
  body(){const n=S.units.size+S.people.size+S.slots.size;return `<p style="margin:0 0 12px">${S.units.size} ministries and groups, ${S.people.size} volunteers, ${S.slots.size} shifts.</p><div class="bar"><button type="button" class="btn" id="loadSample">Load sample church</button>${n?'<button type="button" class="btn d" id="resetBtn">Clear all data</button>':''}</div>`}};
 
+/* ---------- check-in ---------- */
+const CI={d:null,err:'',stream:null,timer:0,last:'',lastAt:0};
+async function loadCI(){try{CI.d=await api('/api/admin/checkin');CI.err=''}catch(e){CI.err=e.message}if(cur==='checkin')paint()}
+function stopCam(){clearInterval(CI.timer);CI.timer=0;if(CI.stream){CI.stream.getTracks().forEach(t=>t.stop());CI.stream=null}const v=$('#ciVid');if(v){v.srcObject=null;v.hidden=true}}
+const clk=ts=>ts?new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+function showRes(ok,text){const r=$('#ciRes');if(!r)return;r.className=ok?'ok':'bad';r.textContent=text;r.hidden=false}
+async function doScan(text){text=String(text||'').trim();if(!text)return;if(text===CI.last&&Date.now()-CI.lastAt<4000)return;CI.last=text;CI.lastAt=Date.now();
+  try{const d=await api('/api/admin/checkin/scan',{method:'POST',body:JSON.stringify({token:text})});showRes(true,`${d.name} checked ${d.action==='in'?'IN':'OUT'} · ${d.shift.role} · ${fmtTime(d.shift.start)}`);loadCI()}catch(e){showRes(false,e.message)}}
+async function startCam(){if(!('BarcodeDetector' in window)){toast('This browser cannot scan with the camera. Use a handheld scanner, or paste the link below.');return}
+  try{const det=new BarcodeDetector({formats:['qr_code']});CI.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const v=$('#ciVid');v.srcObject=CI.stream;v.hidden=false;await v.play();
+    CI.timer=setInterval(async()=>{try{const r=await det.detect(v);if(r[0])doScan(r[0].rawValue)}catch{}},400)}catch(e){stopCam();toast('Could not open the camera. Check the browser permission.')}}
+async function ciAct(person,slot,action){try{await api('/api/admin/checkin',{method:'POST',body:JSON.stringify({person,slot,action})});loadCI()}catch(e){toast(e.message)}}
+async function exportHours(){try{const d=await api('/api/admin/checkin/hours');download('volunteer-hours.csv',csv([['Date','Volunteer','Email','Ministry','Role','Shift','Scheduled start','Scheduled end','Checked in','Checked out','Minutes','Recorded by']].concat(d.rows.map(r=>[r.day,r.name,r.email,r.ministry,r.role,r.shift,r.start,r.end,clk(r.inAt),clk(r.outAt),r.minutes??'',r.by]))))}catch(e){toast(e.message)}}
+function ciHTML(d){
+  const t=d.totals;
+  const chip=p=>p.state==='in'?`<span class="flag ok">In ${esc(clk(p.inAt))}</span>`:p.state==='out'?`<span class="flag">Done ${esc(clk(p.inAt))}–${esc(clk(p.outAt))}</span>`:'<span class="flag warn">Not here yet</span>';
+  const btns=(p,s)=>p.state==='none'?`<button type="button" class="btn s" data-ci="in" data-p="${esc(p.id)}" data-s="${esc(s.slot)}">Check in</button>`:p.state==='in'?`<button type="button" class="btn s" data-ci="out" data-p="${esc(p.id)}" data-s="${esc(s.slot)}">Check out</button> <button type="button" class="btn s g" data-ci="undo" data-p="${esc(p.id)}" data-s="${esc(s.slot)}">Undo</button>`:`<button type="button" class="btn s g" data-ci="undo" data-p="${esc(p.id)}" data-s="${esc(s.slot)}">Undo</button>`;
+  const list=d.shifts.map(s=>`<section class="panel" style="margin-bottom:14px"><h2 style="margin:0 0 2px">${esc(s.role)}</h2><p class="muted" style="margin:0 0 6px">${esc(s.unit)} · ${esc(s.title)} · ${esc(fmtTime(s.start))}–${esc(fmtTime(s.end))}</p>${s.people.map(p=>`<div class="ciRow"><div><b>${esc(p.name)}</b></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${chip(p)}${btns(p,s)}</div></div>`).join('')}</section>`).join('');
+  return `<div class="stats">${stat(t.expected,'scheduled today')}${stat(t.here,'here now',true)}${stat(t.done,'checked out')}</div>${list||'<div class="empty">Nobody is scheduled to serve today.</div>'}`}
+V.checkin={shell(){return `<div class="top"><div><h1>Check-in</h1><p>Scan volunteers in and out of today's shifts.</p></div><div class="bar"><a class="btn" href="#badges" style="text-decoration:none">Print QR badges</a><button type="button" class="btn" id="ciExport">Export hours</button></div></div>
+  <section class="panel" style="margin-bottom:20px"><h2 style="margin:0 0 4px">Scan a volunteer</h2><p class="muted" style="margin:0 0 10px">The first scan checks them in, the next scan checks them out.</p>
+  <form id="ciForm" class="bar"><input id="ciCode" placeholder="Handheld scanner or paste a check-in link" autocomplete="off" style="flex:1;min-width:220px"><button type="submit" class="btn p">Check</button><button type="button" class="btn" id="ciCam">Use camera</button></form>
+  <video id="ciVid" hidden playsinline muted></video><p id="ciRes" hidden role="status"></p></section><div id="body"></div>`},
+ body(){if(CI.err)return `<div class="empty">${esc(CI.err)}</div>`;return CI.d?ciHTML(CI.d):'<div class="empty">Loading…</div>'},
+ bind(){stopCam();CI.d=null;$('#ciForm').onsubmit=e=>{e.preventDefault();const i=$('#ciCode');doScan(i.value);i.value='';i.focus()};$('#ciCam').onclick=startCam;$('#ciExport').onclick=exportHours;
+  $('#body').onclick=e=>{const b=e.target.closest('[data-ci]');if(b)ciAct(b.dataset.p,b.dataset.s,b.dataset.ci)};$('#ciCode').focus();loadCI()}};
+V.badges={shell(){return `<div class="top"><div><h1>QR badges</h1><p>One personal QR code for each volunteer. Print, cut out and hand them out.</p></div><div class="bar no-print"><a class="btn" href="#checkin" style="text-decoration:none">Back</a><button type="button" class="btn p" id="bgPrint">Print</button></div></div><div id="body"></div>`},
+ body(){if(!CI.badges)return '<div class="empty">Loading…</div>';if(!CI.badges.length)return '<div class="empty">Add volunteers first.</div>';
+  return `<div class="badges">${CI.badges.map(b=>{const q=qrcode(0,'M');q.addData(location.origin+'/c/'+b.token);q.make();return `<div class="badge"><small>${esc(SITE.name||'')}</small><b>${esc(b.name)}</b>${q.createSvgTag({cellSize:4,margin:0,scalable:true})}<small>Scan to check in or out</small><div class="no-print" style="margin-top:8px"><button type="button" class="btn s g" data-reset="${esc(b.id)}">New code</button></div></div>`}).join('')}</div>`},
+ bind(){CI.badges=null;$('#bgPrint').onclick=()=>print();
+  $('#body').onclick=e=>{const b=e.target.closest('[data-reset]');if(b)confirmDlg('Replace this QR code?','The old printed code will stop working.','Replace',async()=>{try{await api('/api/admin/checkin/reset',{method:'POST',body:JSON.stringify({person:b.dataset.reset})});toast('New code made.');CI.badges=(await api('/api/admin/checkin/badges')).badges;paint()}catch(x){toast(x.message)}})};
+  api('/api/admin/checkin/badges').then(d=>{CI.badges=d.badges;paint()}).catch(x=>toast(x.message))}};
+addEventListener('hashchange',stopCam);
+setInterval(()=>{if(cur==='checkin'&&!document.hidden)loadCI()},15000);
+
 let cur=null,raf=0;
 function route(){const h=location.hash.slice(1);st.view=V[h]?h:'today';
   for(const a of document.querySelectorAll('#nav a'))a.classList.toggle('on',a.dataset.v===st.view);

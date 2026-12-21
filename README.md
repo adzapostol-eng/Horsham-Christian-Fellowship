@@ -76,6 +76,16 @@ The public site has a **Give** page, and the admin has a **Giving** page. Nothin
 
 Receipts and tax statements for donors are the church's responsibility; check your local rules.
 
+## Check-in and check-out
+
+Every volunteer gets a personal QR code. Under **Check-in → Print QR badges**, print the cards and hand them out (a lost card can be replaced with "New code", which stops the old one working).
+
+- **On their own phone:** the volunteer scans their QR (or opens the saved link) and sees today's shifts with big Check in / Check out buttons. It opens an hour before the shift and closes three hours after it ends.
+- **At a desk:** staff open **Check-in** and scan badges with the device camera (Chrome or Edge; on iPhone or Safari use a handheld USB scanner or paste the link). The first scan checks in, the next checks out.
+- **Staff view:** who is expected, who is here, who has left, with manual Check in / Check out / Undo buttons. **Export hours** downloads a CSV of check-ins and minutes served.
+
+Only people assigned to a shift (not declined) can check in to it. The camera needs the site to be on HTTPS (any real deployment is). The QR library in `admin/qrcode.js` is qrcode-generator (MIT, Kazuhiko Arase).
+
 ## Security notes
 
 - Passwords are hashed with scrypt. Sessions are HttpOnly, SameSite cookies that last 30 days.

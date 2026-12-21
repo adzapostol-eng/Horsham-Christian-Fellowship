@@ -210,6 +210,15 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
 }
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px;font-weight:700}.stack td:empty{display:none}.stack td:first-child{padding-inline-start:0}.stack td:first-child::before{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{aside,.no-print,#toast{display:none!important}.app{display:block}main{padding:0;max-width:none}body{background:#fff}.badges{gap:10px!important}.badge{break-inside:avoid;border:1px solid #999!important}}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.badge{border:1px solid var(--line,#e6dcd8);border-radius:14px;padding:16px;text-align:center;background:#fff}
+.badge svg{width:170px;height:170px;display:block;margin:10px auto}
+.badge b{font-size:18px;display:block}.badge small{color:#6b5a60}
+.ciRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line,#eee)}
+#ciRes{margin:12px 0 0;padding:12px 14px;border-radius:12px;font-weight:700}
+#ciRes.ok{background:#e3f4ea;color:#14633a}#ciRes.bad{background:#fde7e5;color:#a02018}
+#ciVid{width:100%;max-width:420px;border-radius:12px;margin-top:12px;background:#000}
 </style>
 </head>
 <body>
@@ -224,6 +233,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
     <a href="#schedule" data-v="schedule"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Schedule</a>
     <a href="#ministries" data-v="ministries"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>Ministries</a>
     <a href="#volunteers" data-v="volunteers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M17 14.5c2.4 0 4 1.5 4.6 4"/></svg>Volunteers</a>
+    <a href="#checkin" data-v="checkin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17 21h4v-4"/></svg>Check-in</a>
     <a href="#giving" data-v="giving"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.700-8 11-8 11z"/></svg>Giving</a>
     <a href="#analytics" data-v="analytics"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analytics</a>
     <a href="#settings" data-v="settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
@@ -238,6 +248,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
 </div>
 <dialog id="dlg"><form id="dlgf" method="dialog"></form></dialog>
 <div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="toastBtn" hidden>Undo</button></div>
+<script src="/admin/qrcode.js"></script>
 <script src="/admin/sample.js"></script>
 <script src="/admin/app.js"></script>
 </body>

@@ -6,6 +6,7 @@ const path = require('node:path');
 const { docs, users, sessions } = require('./lib/db');
 const analytics = require('./lib/analytics');
 const giving = require('./lib/giving');
+const checkin = require('./lib/checkin');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
@@ -118,6 +119,12 @@ async function api(req, res, url) {
     if (!limited('hit:' + ip(req), 200, 6e5)) trk(req, { path: b.path, ref: b.ref, type: b.type });
     return send(res, 204, '');
   }
+  if ((p === '/api/checkin/view' || p === '/api/checkin/act') && m === 'POST') {
+    if (limited('ci:' + ip(req), 60, 6e5)) return send(res, 429, { error: 'Too many attempts. Please wait a few minutes.' });
+    const b = await readJson(req, 2000);
+    if (p === '/api/checkin/view') return send(res, 200, checkin.view(clean(b.token, 60)));
+    return send(res, 200, checkin.selfAct(clean(b.token, 60), clean(b.slot, 60), clean(b.action, 10)));
+  }
   if (p === '/api/public/signup' && m === 'POST') {
     if (limited('pub:' + ip(req), 15, 6e5)) return send(res, 429, { error: 'Too many sign-ups from here. Please try again later.' });
     const b = await readJson(req, 2e4);
@@ -211,6 +218,30 @@ async function api(req, res, url) {
     giving.removeManual(decodeURIComponent(p.slice('/api/admin/giving/gift/'.length)));
     return send(res, 200, { ok: true });
   }
+  if (p === '/api/admin/checkin' && m === 'GET') {
+    const d = url.searchParams.get('day');
+    return send(res, 200, checkin.board(/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : undefined));
+  }
+  if (p === '/api/admin/checkin' && m === 'POST') {
+    const b = await readJson(req, 2000);
+    return send(res, 200, checkin.adminAct(clean(b.person, 60), clean(b.slot, 60), clean(b.action, 10)));
+  }
+  if (p === '/api/admin/checkin/scan' && m === 'POST') {
+    const b = await readJson(req, 2000);
+    const t = String(b.token || '').trim().split('/').pop().split(/[?#]/)[0];
+    return send(res, 200, checkin.scan(t));
+  }
+  if (p === '/api/admin/checkin/badges' && m === 'GET') return send(res, 200, { badges: checkin.badges() });
+  if (p === '/api/admin/checkin/reset' && m === 'POST') {
+    const b = await readJson(req, 2000);
+    return send(res, 200, { token: checkin.resetToken(clean(b.person, 60)) });
+  }
+  if (p === '/api/admin/checkin/hours' && m === 'GET') {
+    const ok = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+    const to = ok(url.searchParams.get('to')) ? url.searchParams.get('to') : localDate();
+    const from = ok(url.searchParams.get('from')) ? url.searchParams.get('from') : addDays(to, -30);
+    return send(res, 200, { rows: checkin.hours(from, to) });
+  }
   if (p === '/api/admin/analytics' && m === 'GET') {
     const days = Math.min(365, Math.max(7, parseInt(url.searchParams.get('days'), 10) || 30));
     return send(res, 200, { serving: analytics.serving(days), web: analytics.web(days) });
@@ -270,6 +301,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     if (url.pathname === '/healthz') return send(res, 200, 'ok');
     if (PAGES[url.pathname]) return serveFile(res, path.join(ROOT, PAGES[url.pathname]));
+    if (/^\/c\/[\w-]{20,40}$/.test(url.pathname)) return serveFile(res, path.join(ROOT, 'public/checkin.html'));
     const m = url.pathname.match(/^\/(assets|admin)\/([\w.-]+)$/);
     if (m) return serveFile(res, path.join(ROOT, m[1] === 'assets' ? 'public' : 'admin', m[2]));
     return serveFile(res, path.join(ROOT, 'public', '404.html'), 404);
