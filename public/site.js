@@ -300,7 +300,7 @@ function editPhoto(k) {
     if (fd.get('rm') === 'on') { save(''); return; }
     if (!f || !f.size) return;
     const fr = new FileReader();
-    fr.onload = () => { const im = new Image(); im.onerror = () => alert('That file is not a picture we can read.'); im.onload = () => { const sc = Math.min(1, 1200 / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); save(c.toDataURL('image/jpeg', 0.85)); }; im.src = fr.result; };
+    fr.onload = () => { const im = new Image(); im.onerror = () => alert('That file is not a picture we can read.'); im.onload = () => { let d = ''; for (const [w, q] of [[1200, 0.85], [1000, 0.8], [800, 0.75], [640, 0.7]]) { const sc = Math.min(1, w / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', q); if (d.length < 180000) break; } if (d.length >= 180000) { alert('That picture is too large even when shrunk. Try a smaller picture.'); return; } save(d); }; im.src = fr.result; };
     fr.readAsDataURL(f);
   } });
 }
