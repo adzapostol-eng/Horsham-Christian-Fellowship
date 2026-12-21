@@ -66,8 +66,10 @@ function chrome() {
 }
 
 /* ---------- shared pieces ---------- */
+const contactOf = id => { for (let m = byId(id), n = 0; m && n < 8; m = byId(m.parentId), n++) if (m.contact) return m.contact; return null; };
+const contactLink = (c, label) => c ? `<span class="ct">${c.email ? `<a href="mailto:${esc(c.email)}?subject=${encodeURIComponent(label || 'Question')}">✉ Email ${esc(c.name || 'the leader')}</a>` : ''}${c.phone ? ` <a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}</span>` : '';
 const opCard = o => { const d = parse(o.date); return `<article class="op"><div class="cal" style="--c:${esc(o.color)}"><small>${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</small><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</small></div>
- <div><span class="path"><span class="dot" style="--c:${esc(o.color)}"></span>${esc(o.ministry.slice(-2).join(' › '))}</span><h3>${esc(o.role)}</h3><div class="meta">${esc(o.title)} · ${esc(fmtTime(o.start))}${o.end ? '–' + esc(fmtTime(o.end)) : ''}</div>
+ <div><span class="path"><span class="dot" style="--c:${esc(o.color)}"></span>${esc(o.ministry.slice(-2).join(' › '))}</span><h3>${esc(o.role)}</h3><div class="meta">${esc(o.title)} · ${esc(fmtTime(o.start))}${o.end ? '–' + esc(fmtTime(o.end)) : ''}</div>${contactLink(contactOf(o.unitId), o.role + ' shift')}
  <div class="row"><span class="spots">${o.open} spot${o.open === 1 ? '' : 's'} open</span><button type="button" class="btn s" data-sign="${esc(o.id)}">Sign up</button></div></div></article>`; };
 document.addEventListener('click', e => {
   const s = e.target.closest('[data-sign]'); if (s) return signup(s.dataset.sign);
@@ -153,8 +155,8 @@ R.serve = () => {
   sel.onchange = draw; q.oninput = draw; draw();
 };
 R.ministries = () => {
-  const node = (m, d) => { const k = kids(m.id), o = openIn(m.id); return `<div class="node" style="padding-left:${d * 22}px"><div><b>${esc(m.name)}</b><span class="kind">${m.kind === 'group' ? 'Group' : 'Ministry'}</span>${m.description ? `<p>${esc(m.description)}</p>` : ''}</div><div class="acts">${o ? `<a class="link" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s o" data-int="${esc(m.id)}">I'm interested</button></div></div>${k.map(x => node(x, d + 1)).join('')}`; };
-  $('#tree').innerHTML = kids(null).map(m => { const o = openIn(m.id); return `<section class="top" style="--c:${esc(m.color)}" id="m-${esc(m.id)}"><div class="hd"><div><h2 style="font-size:30px">${esc(m.name)}</h2>${m.description ? `<p>${esc(m.description)}</p>` : ''}</div><div style="display:flex;gap:10px;flex-wrap:wrap">${o ? `<a class="btn s" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s" data-int="${esc(m.id)}">I'm interested</button></div></div>${kids(m.id).length ? `<div class="kids">${kids(m.id).map(k => node(k, 0)).join('')}</div>` : ''}</section>`; }).join('') || '<div class="empty">Ministries will appear here soon.</div>';
+  const node = (m, d) => { const k = kids(m.id), o = openIn(m.id); return `<div class="node" style="padding-left:${d * 22}px"><div><b>${esc(m.name)}</b><span class="kind">${m.kind === 'group' ? 'Group' : 'Ministry'}</span>${m.description ? `<p>${esc(m.description)}</p>` : ''}${contactLink(m.contact, m.name)}</div><div class="acts">${o ? `<a class="link" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s o" data-int="${esc(m.id)}">I'm interested</button></div></div>${k.map(x => node(x, d + 1)).join('')}`; };
+  $('#tree').innerHTML = kids(null).map(m => { const o = openIn(m.id); return `<section class="top" style="--c:${esc(m.color)}" id="m-${esc(m.id)}"><div class="hd"><div><h2 style="font-size:30px">${esc(m.name)}</h2>${m.description ? `<p>${esc(m.description)}</p>` : ''}${contactLink(m.contact, m.name)}</div><div style="display:flex;gap:10px;flex-wrap:wrap">${o ? `<a class="btn s" href="/serve?m=${encodeURIComponent(m.id)}">${o} open spot${o === 1 ? '' : 's'}</a>` : ''}<button type="button" class="btn s" data-int="${esc(m.id)}">I'm interested</button></div></div>${kids(m.id).length ? `<div class="kids">${kids(m.id).map(k => node(k, 0)).join('')}</div>` : ''}</section>`; }).join('') || '<div class="empty">Ministries will appear here soon.</div>';
 };
 R.give = () => {
   const box = $('#giveBox');

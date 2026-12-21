@@ -163,3 +163,7 @@ The website and the admin install on a phone like an app (a Progressive Web App)
 ## Editing roles
 
 The owner can open Settings → **Edit roles** to tick what each role can do, rename roles, reset a built-in role to its default, or create new roles (for example "Youth leader"). Owner and Administrator always keep full access. A role that people still use can't be deleted. Changes apply immediately, and the server enforces them on every request.
+
+## Ministry leader contacts
+
+Each ministry or sub-ministry has a **Public contact** (name, email, optional phone) in its edit form. It's shown on the Ministries page and on open volunteer spots (a sub-ministry without one uses its parent's). Only what you type there is published; nothing comes from the people directory. The email link opens the visitor's own email app.
