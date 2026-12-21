@@ -70,7 +70,7 @@ function chrome() {
 const contactOf = id => { for (let m = byId(id), n = 0; m && n < 8; m = byId(m.parentId), n++) if (m.contact) return m.contact; return null; };
 const contactLink = (c, label) => c ? `<span class="ct">${c.email ? `<a href="mailto:${esc(c.email)}?subject=${encodeURIComponent(label || 'Question')}">✉ Email ${esc(c.name || 'the leader')}</a>` : ''}${c.phone ? ` <a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}</span>` : '';
 const opCard = o => { const d = parse(o.date); return `<article class="op"><div class="cal" style="--c:${esc(o.color)}"><small>${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</small><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</small></div>
- <div><span class="path"><span class="dot" style="--c:${esc(o.color)}"></span>${esc(o.ministry.slice(-2).join(' › '))}</span><h3>${esc(o.role)}</h3><div class="meta">${esc(o.title)} · ${esc(fmtTime(o.start))}${o.end ? '–' + esc(fmtTime(o.end)) : ''}</div>${contactLink(contactOf(o.unitId), o.role + ' shift')}
+ <div><span class="path"><span class="dot" style="--c:${esc(o.color)}"></span>${esc(o.ministry.slice(-2).join(' › '))}</span><h3 data-edit-slot="${esc(o.id)}">${esc(o.role)}</h3><div class="meta">${esc(o.title)} · ${esc(fmtTime(o.start))}${o.end ? '–' + esc(fmtTime(o.end)) : ''}</div>${contactLink(contactOf(o.unitId), o.role + ' shift')}
  <div class="row"><span class="spots">${o.open} spot${o.open === 1 ? '' : 's'} open</span><button type="button" class="btn s" data-sign="${esc(o.id)}">Sign up</button></div></div></article>`; };
 document.addEventListener('click', e => {
   const s = e.target.closest('[data-sign]'); if (s) return signup(s.dataset.sign);
@@ -297,10 +297,11 @@ function staffBar() {
   bar.onclick = e => { const b = e.target.closest('[data-manage]'); if (b) window.parent.location.hash = b.dataset.manage; };
   document.addEventListener('click', e => {
     if (e.target.closest('#editBar')) return;
-    const t = e.target.closest('[data-edit],[data-edit-unit],[data-edit-member]'); if (!t) return;
+    const t = e.target.closest('[data-edit],[data-edit-unit],[data-edit-member],[data-edit-slot]'); if (!t) return;
     e.preventDefault(); e.stopPropagation();
     if (t.dataset.edit) return editField(t.dataset.edit);
     if (t.dataset.editUnit) { const u = STAFF.S.units.get(t.dataset.editUnit); if (u) { reloadWhenClosed(); STAFF.unitForm(u); } return; }
+    if (t.dataset.editSlot) { const sl = STAFF.S.slots.get(t.dataset.editSlot); if (sl) { reloadWhenClosed(); STAFF.shiftForm(sl); } return; }
     if (t.dataset.editMember) { reloadWhenClosed(); STAFF.openMember(t.dataset.editMember, { team: true }); }
   }, true);
 }
