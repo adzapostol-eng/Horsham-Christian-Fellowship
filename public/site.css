@@ -153,3 +153,15 @@ textarea{min-height:90px;resize:vertical}
 .tmav{display:grid;place-items:center;background:#3d0f22;color:#fff;font-weight:800;font-size:36px}
 .tm h3{font-size:21px;margin:0 0 2px}.tm p{text-align:left}.tm .meta{text-align:center}
 .tmadd{text-decoration:none;color:var(--ink,#2a0f1a);display:block;opacity:.85}.tmadd:hover{opacity:1;outline:2px solid #d6482c}
+
+/* App mode (installed to the home screen): a tab bar like a phone app */
+.tabbar{display:none}
+@media (max-width:800px){
+ body.app .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#3d0f22;border-top:1px solid #ffffff22;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ body.app .tabbar a{flex:1;display:grid;justify-items:center;gap:2px;color:#ffffffb3;text-decoration:none;font-size:11px;font-weight:700;padding:4px 0;border-radius:12px}
+ body.app .tabbar a[aria-current=page]{color:#fff;background:#ffffff1f}
+ body.app #hd nav{display:none}
+ body.app footer{padding-bottom:90px}
+ body.app main{padding-bottom:84px}
+}
+header#hd{padding-top:env(safe-area-inset-top)}

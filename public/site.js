@@ -25,12 +25,41 @@ const desc = id => [id, ...kids(id).flatMap(k => desc(k.id))];
 const openIn = id => { const s = new Set(desc(id)); return OPS.filter(o => s.has(o.unitId)).reduce((n, o) => n + o.open, 0); };
 const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
 
+/* ---------- app mode: install, offline support and a phone-style tab bar ---------- */
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+function installHelp() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  const steps = installEvt ? '<p style="margin:0 0 14px">Add this website to your home screen so it opens like an app.</p><button type="button" class="btn" id="doInstall">Install app</button>'
+    : ios ? '<ol style="line-height:1.8;padding-left:20px;margin:0"><li>Open this page in <b>Safari</b> (other iPhone browsers cannot install apps).</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>'
+    : android ? '<ol style="line-height:1.8;padding-left:20px;margin:0"><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu.</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>'
+    : '<p style="margin:0">In Chrome or Edge, click the <b>install</b> icon at the right of the address bar. On a phone, open this page there and follow the steps shown.</p>';
+  dlg.innerHTML = `<form><div class="dh"><h2 style="font-size:28px">Get the app</h2><button type="button" class="x" data-x aria-label="Close">✕</button></div>${steps}<p class="note" style="margin-top:14px">It uses almost no space, updates itself, and needs no app store.</p></form>`;
+  dlg.showModal();
+  const b = dlg.querySelector('#doInstall'); if (b) b.onclick = async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; dlg.close(); };
+}
+document.addEventListener('click', e => { if (e.target.closest('#getApp')) { e.preventDefault(); installHelp(); } });
+function tabbar() {
+  if (!standalone()) return;
+  document.body.classList.add('app');
+  const ic = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const all = [['/', 'Home', 'home', ic('<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>')], ['/serve', 'Serve', 'serve', ic('<path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/>')],
+    ...(EVS.length ? [['/events', 'Events', 'events', ic('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>')]] : [['/ministries', 'Ministries', 'ministries', ic('<circle cx="12" cy="8" r="3"/><path d="M5 21c.6-4 3.4-6 7-6s6.4 2 7 6"/>')]]),
+    ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give', ic('<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M12 8v12M3 13h18M12 8c-2-4-6-3-5 0M12 8c2-4 6-3 5 0"/>')]] : GRS.length ? [['/groups', 'Groups', 'groups', ic('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/>')]] : []),
+    [ME ? '/account' : '/login', ME ? 'Me' : 'Sign in', ME ? 'account' : 'login', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')]];
+  const nav = document.createElement('nav'); nav.className = 'tabbar'; nav.setAttribute('aria-label', 'App');
+  nav.innerHTML = all.slice(0, 5).map(([h, t, k, i]) => `<a href="${h}" ${k === page ? 'aria-current="page"' : ''}>${i}<span>${t}</span></a>`).join('');
+  document.body.append(nav);
+}
+
 /* ---------- chrome ---------- */
 function chrome() {
   const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(HAS_TEAM ? [['/team', 'Our team', 'team']] : []), ...(EVS.length ? [['/events', 'Events', 'events']] : []), ...(GRS.length ? [['/groups', 'Groups', 'groups']] : []), ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit'], [ME ? '/account' : '/login', ME ? 'My account' : 'Sign in', ME ? 'account' : 'login']];
   $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/">${LOGO}<span>${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === (GIV.mode !== 'none' ? 'give' : 'serve') ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
   const contact = [SITE.address && esc(SITE.address).replace(/\n/g, ', '), SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`].filter(Boolean);
-  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${HAS_TEAM ? '<a href="/team">Our team</a> · ' : ''}${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a> · <a href="${ME ? '/account' : '/login'}">${ME ? 'My account' : 'Sign in'}</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
+  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${HAS_TEAM ? '<a href="/team">Our team</a> · ' : ''}${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a> · <a href="${ME ? '/account' : '/login'}">${ME ? 'My account' : 'Sign in'}</a>${standalone() ? '' : ' · <a href="#" id="getApp">Get the app</a>'}<br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
 }
 
 /* ---------- shared pieces ---------- */
@@ -224,7 +253,7 @@ async function refreshOps() { try { OPS = await (await fetch('/api/public/opport
     ME = me.visitor || null; ME_DATA = me.visitor ? me : null;
     SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || []; HAS_TEAM = !!s.hasTeam;
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
-    chrome(); R[page]?.();
+    chrome(); tabbar(); R[page]?.();
     // Owners and administrators get a shortcut to the website editor.
     try { const me = await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json(); if (me.user && ['owner', 'admin'].includes(me.user.role) && window.top === window) { const a = document.createElement('a'); a.href = '/admin#website'; a.textContent = 'Edit website'; a.className = 'btn s'; a.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:50;box-shadow:0 6px 20px #0004;text-decoration:none'; document.body.append(a); } } catch {}
     if (page !== 'notfound') track();

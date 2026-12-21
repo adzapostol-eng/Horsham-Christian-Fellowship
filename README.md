@@ -142,3 +142,13 @@ public/            public church website (HTML, CSS, JS)
 admin/             admin app, login page, sample data generator
 scripts/seed.js    loads the sample church from the command line
 ```
+
+## Mobile app (installable)
+
+The website and the admin install on a phone like an app (a Progressive Web App). No app store is involved.
+
+- **Public site:** open it on the phone and use the footer link **Get the app**. iPhone: Safari → Share → Add to Home Screen. Android: Chrome → ⋮ → Install app.
+- **Admin:** Settings → **Install app**, or open `/admin` and add it the same way. It opens full screen with the church's icon.
+- Once installed, the public site shows a bottom tab bar (Home, Serve, Events/Ministries, Give/Groups, Me) and keeps working for public pages with no signal.
+- Private pages (admin, accounts, QR check-in) are never stored on the device.
+- This is not an App Store / Google Play listing. Those need developer accounts (Apple $99/yr, Google $25) and a native wrapper such as Capacitor.

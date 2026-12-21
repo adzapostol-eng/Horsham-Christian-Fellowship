@@ -462,13 +462,24 @@ async function api(req, res, url) {
   return send(res, 404, { error: 'Not found' });
 }
 
-const PAGES = { '/': 'public/index.html', '/serve': 'public/serve.html', '/give': 'public/give.html', '/ministries': 'public/ministries.html', '/events': 'public/events.html', '/groups': 'public/groups.html', '/team': 'public/team.html', '/login': 'public/login.html', '/account': 'public/account.html', '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/login': 'admin/login.html' };
+function manifest(admin) {
+  const name = docs.site().name || 'Church';
+  const short = (n => n.length <= 14 ? n : n.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 5))(name);
+  const icons = [{ src: '/assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/assets/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }];
+  return admin
+    ? { id: '/admin', name: name + ' admin', short_name: short + ' admin', description: 'Church admin: schedule, people, attendance and check-in.', start_url: '/admin', scope: '/admin', display: 'standalone', orientation: 'any', background_color: '#3d0f22', theme_color: '#3d0f22', icons }
+    : { id: '/', name, short_name: short, description: 'Serve, give, join events and groups, and sign in to your account.', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#3d0f22', theme_color: '#3d0f22', icons,
+        shortcuts: [{ name: 'Serve', url: '/serve', icons: [icons[0]] }, { name: 'Events', url: '/events', icons: [icons[0]] }, { name: 'My account', url: '/account', icons: [icons[0]] }] };
+}
+const PAGES = { '/': 'public/index.html', '/serve': 'public/serve.html', '/give': 'public/give.html', '/ministries': 'public/ministries.html', '/events': 'public/events.html', '/groups': 'public/groups.html', '/team': 'public/team.html', '/offline.html': 'public/offline.html', '/login': 'public/login.html', '/account': 'public/account.html', '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/login': 'admin/login.html' };
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     if (url.pathname === '/healthz') return send(res, 200, 'ok');
+    if (url.pathname === '/sw.js') return fs.readFile(path.join(ROOT, 'public/sw.js'), (e, buf) => { if (e) return send(res, 404, 'Not found'); res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }); res.end(buf); });
+    if (url.pathname === '/manifest.webmanifest' || url.pathname === '/admin.webmanifest') return send(res, 200, JSON.stringify(manifest(url.pathname.startsWith('/admin'))), { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
     if (PAGES[url.pathname]) return serveFile(res, path.join(ROOT, PAGES[url.pathname]));
     if (/^\/c\/[\w-]{20,40}$/.test(url.pathname)) return serveFile(res, path.join(ROOT, 'public/checkin.html'));
     const m = url.pathname.match(/^\/(assets|admin)\/([\w.-]+)$/);
