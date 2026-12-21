@@ -165,6 +165,15 @@ async function meApi(req, res, url, vis) {
     const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 40);
     if (!name || !emailOk(email)) return send(res, 400, { error: 'Please give your name and a valid email address.' });
     const id = visitors.register({ name, email, phone, password: String(b.password || '') });
+    // Everyone who makes an account is added to the directory as a member and linked to it. If someone with that
+    // email is already in the directory we do NOT link automatically (anyone could type another person's email);
+    // staff link those in People → Website accounts.
+    if (!docs.all('members').some(x => (x.email || '').toLowerCase() === email.toLowerCase())) {
+      const parts = name.split(/\s+/), first = parts.shift() || name, last = parts.join(' ');
+      const mem = { id: 'm' + crypto.randomBytes(6).toString('hex'), first, last, name, email, phone, address: '', birthday: '', status: 'member', familyId: '', tags: ['website account'], notes: '', joined: new Date().toISOString().slice(0, 10) };
+      docs.put('members', mem); visitors.link(id, mem.id);
+      broadcast([{ col: 'members', id: mem.id, data: mem }], 'web-account');
+    }
     return send(res, 200, { ok: true }, { 'Set-Cookie': vCookie(req, visitors.sessions.create(id), 60 * 86400) });
   }
   if (p === '/api/me/login') {

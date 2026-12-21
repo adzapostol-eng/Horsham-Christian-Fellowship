@@ -98,7 +98,7 @@ Apart from people you deliberately put on the team page, public pages never show
 
 Anyone can create an account from **Sign in** in the website menu. Their **My account** page shows their details, the events and group requests they made while signed in, and lets them change their name, phone and password.
 
-Because there is no email verification (the site sends no email), an account does not automatically see any church data. In **People → Website accounts**, a staff member links an account to the right person in the directory (the email match is suggested). Once linked, the person also sees their groups, where they are serving, their last attendance, a personal **check-in QR code** that works at the Attendance desk, and a link to check in to their shifts. Unlink or delete an account at any time. Sign-up forms are prefilled for signed-in visitors.
+When someone creates an account and nobody in the directory has that email, they are added to People as a **member** and linked automatically. Because there is no email verification (the site sends no email), an account for an email that is already in the directory is not linked automatically (anyone could type someone else's email), so it sees no church data until staff link it. In **People → Website accounts**, a staff member links an account to the right person in the directory (the email match is suggested). Once linked, the person also sees their groups, where they are serving, their last attendance, a personal **check-in QR code** that works at the Attendance desk, and a link to check in to their shifts. Unlink or delete an account at any time. Sign-up forms are prefilled for signed-in visitors.
 
 ## Roles
 
