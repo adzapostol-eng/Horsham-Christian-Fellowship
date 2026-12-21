@@ -198,11 +198,11 @@ V.website = {
   body() { return ''; },
   bind() {
     const brandUI = async known => {
-      let b = known || { logo: '', banner: '' }; if (!known) try { b = await A.api('/api/admin/brand'); } catch {}
+      let b = known || { logo: '', banner: '', bannerEvents: '' }; if (!known) try { b = await A.api('/api/admin/brand'); } catch {}
       const box = $('#brandBox'); if (!box) return;
       const blk = (k, title, hint, prev) => `<div style="margin-bottom:16px"><div style="font-weight:600;margin-bottom:6px">${title} <span class="muted" style="font-weight:500">${hint}</span></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${b[k] ? `<img src="${esc(b[k])}" alt="" style="${prev};background:#f3eee9;border-radius:10px;object-fit:contain">` : '<span class="muted">None yet</span>'}<label class="btn s" style="cursor:pointer;margin:0">${b[k] ? 'Replace' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" data-up="${k}" hidden></label>${b[k] ? `<button type="button" class="btn s g" data-rm="${k}">Remove</button>` : ''}</div></div>`;
-      box.innerHTML = blk('logo', 'Logo', 'square or wide, transparent PNG is best', 'height:64px;max-width:200px') + blk('banner', 'Banner', 'a wide photo, about 1600 × 600', 'height:80px;max-width:100%');
-      const save = nb => { b = { ...b, ...nb }; A.queueOp('settings', 'brand', { id: 'brand', logo: b.logo || '', banner: b.banner || '', icon16: b.icon16 || '', icon32: b.icon32 || '', icon192: b.icon192 || '', icon512: b.icon512 || '', v: Date.now() }); brandUI(b); toast('Saved.'); setTimeout(() => window.refreshBrand && window.refreshBrand(), 600); setTimeout(() => $('#wsReload') && $('#wsReload').click(), 700); };
+      box.innerHTML = blk('logo', 'Logo', 'square or wide, transparent PNG is best', 'height:64px;max-width:200px') + blk('banner', 'Banner', 'a wide photo, about 1600 × 600 (home page and other pages)', 'height:80px;max-width:100%') + blk('bannerEvents', 'Events page banner', 'a wide photo for the Events page only', 'height:80px;max-width:100%');
+      const save = nb => { b = { ...b, ...nb }; A.queueOp('settings', 'brand', { id: 'brand', logo: b.logo || '', banner: b.banner || '', bannerEvents: b.bannerEvents || '', icon16: b.icon16 || '', icon32: b.icon32 || '', icon192: b.icon192 || '', icon512: b.icon512 || '', v: Date.now() }); brandUI(b); toast('Saved.'); setTimeout(() => window.refreshBrand && window.refreshBrand(), 600); setTimeout(() => $('#wsReload') && $('#wsReload').click(), 700); };
       box.onchange = e => {
         const inp = e.target.closest('[data-up]'); if (!inp || !inp.files[0]) return;
         const kind = inp.dataset.up, fr = new FileReader();
@@ -212,7 +212,7 @@ V.website = {
           im.onload = () => {
             const w = im.naturalWidth, h = im.naturalHeight, max = kind === 'logo' ? 320 : 1600, sc = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
             c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(h * sc));
-            const g = c.getContext('2d'); if (kind === 'banner') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(im, 0, 0, c.width, c.height);
+            const g = c.getContext('2d'); if (kind !== 'logo') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(im, 0, 0, c.width, c.height);
             let out = kind === 'logo' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82);
             if (kind === 'logo' && out.length > 300000) out = c.toDataURL('image/webp', 0.9);
             for (let q = 0.7; out.length > 450000 && q > 0.3; q -= 0.1) out = c.toDataURL('image/jpeg', q);
@@ -225,7 +225,7 @@ V.website = {
         };
         fr.readAsDataURL(inp.files[0]);
       };
-      box.onclick = e => { const r = e.target.closest('[data-rm]'); if (r) save(r.dataset.rm === 'logo' ? { logo: '', icon16: '', icon32: '', icon192: '', icon512: '' } : { banner: '' }); };
+      box.onclick = e => { const r = e.target.closest('[data-rm]'); if (r) save(r.dataset.rm === 'logo' ? { logo: '', icon16: '', icon32: '', icon192: '', icon512: '' } : { [r.dataset.rm]: '' }); };
     };
     brandUI();
     const HN = { hero: 'Welcome banner', serve: 'Serve this week', ministries: 'Find your people (ministries)', visit: 'Plan your visit' }, MN = { home: 'Home', ministries: 'Ministries', serve: 'Serve', team: 'Our team', events: 'Events', groups: 'Groups', give: 'Give', visit: 'Plan a visit' };
@@ -394,8 +394,10 @@ function openEvent(id) {
   const isNew = !id, e0 = isNew ? { id: uid('e'), title: '', date: today(), start: '10:00', end: '', location: '', description: '', capacity: 0, public: true, reg: true, regs: [] } : S.events.get(id);
   if (!e0) return;
   const regList = ev => (ev.regs || []).map(r => `<div class="ciRow"><div><b>${esc(r.name)}</b>${+r.n > 1 ? ` <span class="muted">+${r.n - 1}</span>` : ''}<br><small class="muted">${esc(r.email)} ${esc(r.phone || '')}</small></div><div style="display:flex;gap:6px;align-items:center"><label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" data-came="${esc(r.id)}" ${r.came ? 'checked' : ''}>Came</label><button type="button" class="btn s g" data-rm="${esc(r.id)}">Remove</button></div></div>`).join('') || '<p class="muted" style="margin:0">Nobody has signed up yet.</p>';
+  let pic = e0.image || '';
   openDlg(isNew ? 'New event' : e0.title, `
    <label>Title<input name="title" required value="${esc(e0.title)}"></label>
+   <div><div style="font-weight:600;font-size:14px;margin-bottom:6px">Picture <span class="muted" style="font-weight:500">optional, shown at the top of the event on the website</span></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div id="evPicBox" style="width:160px;height:72px;border-radius:10px;background:#f3eee9;display:grid;place-items:center;overflow:hidden">${pic ? `<img src="${esc(pic)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted" style="font-size:13px">No picture</span>'}</div><label class="btn s" style="cursor:pointer;margin:0">Upload<input type="file" accept="image/png,image/jpeg,image/webp" id="evPic" hidden></label><button type="button" class="btn s g" id="evPicX" ${pic ? '' : 'hidden'}>Remove</button></div></div>
    <div class="two"><label>Date<input type="date" name="date" required value="${esc(e0.date)}"></label><label>Where<input name="location" value="${esc(e0.location)}"></label></div>
    <div class="two"><label>Starts<input type="time" name="start" value="${esc(e0.start)}"></label><label>Ends<input type="time" name="end" value="${esc(e0.end)}"></label></div>
    <div class="two" style="margin-bottom:0"><label>Repeats<select name="repeat" id="ev-rep"><option value="" ${!e0.repeat ? 'selected' : ''}>Does not repeat</option><option value="weekly" ${e0.repeat === 'weekly' ? 'selected' : ''}>Every week (same day)</option><option value="monthly" ${e0.repeat === 'monthly' ? 'selected' : ''}>Every month (same date)</option></select></label><label>Repeat until <span class="muted" style="font-weight:500">the last date it happens</span><input type="date" name="repeatUntil" value="${esc(e0.repeatUntil || '')}"></label></div>
@@ -405,7 +407,7 @@ function openEvent(id) {
    <label style="display:flex;flex-direction:row;gap:10px;align-items:center;justify-content:flex-start"><input type="checkbox" name="reg" style="width:20px;height:20px;min-height:0;padding:0;flex:none;margin:0" ${e0.reg ? 'checked' : ''}> Let people sign up online</label>
    ${isNew ? '' : `<div><div class="bar" style="justify-content:space-between;margin-bottom:6px"><div style="font-weight:600;font-size:14px">Sign-ups <span class="muted" id="rCount" style="font-weight:500"></span></div><div class="bar"><button type="button" class="btn s" id="rAdd">Add person</button><button type="button" class="btn s" id="rExp">Export</button></div></div><div id="rList">${regList(e0)}</div></div>`}`,
    { ok: isNew ? 'Create event' : 'Save', left: isNew ? '' : '<button type="button" class="btn d left" id="eDel">Delete</button><button type="button" class="btn left" id="eMsg">Message sign-ups</button>',
-     onOk: fd => { const cur = S.events.get(e0.id) || e0; put('events', { ...cur, title: fd.get('title').trim(), date: fd.get('date'), start: fd.get('start'), end: fd.get('end'), location: fd.get('location').trim(), description: fd.get('description').trim(), capacity: Math.max(0, +fd.get('capacity') || 0), public: fd.get('public') === 'on', reg: fd.get('reg') === 'on' && !fd.get('repeat'), repeat: ['weekly', 'monthly'].includes(fd.get('repeat')) ? fd.get('repeat') : '', repeatUntil: fd.get('repeat') && /^\d{4}-\d{2}-\d{2}$/.test(fd.get('repeatUntil') || '') ? fd.get('repeatUntil') : '' }); } });
+     onOk: fd => { const cur = S.events.get(e0.id) || e0; put('events', { ...cur, image: pic, title: fd.get('title').trim(), date: fd.get('date'), start: fd.get('start'), end: fd.get('end'), location: fd.get('location').trim(), description: fd.get('description').trim(), capacity: Math.max(0, +fd.get('capacity') || 0), public: fd.get('public') === 'on', reg: fd.get('reg') === 'on' && !fd.get('repeat'), repeat: ['weekly', 'monthly'].includes(fd.get('repeat')) ? fd.get('repeat') : '', repeatUntil: fd.get('repeat') && /^\d{4}-\d{2}-\d{2}$/.test(fd.get('repeatUntil') || '') ? fd.get('repeatUntil') : '' }); } });
   if (isNew) return;
   const upd = () => { const c = S.events.get(e0.id); $('#rList').innerHTML = regList(c); $('#rCount').textContent = '(' + regN(c) + (c.capacity > 0 ? ' of ' + c.capacity : '') + ')'; }; upd();
   $('#rList').onclick = ev => { const b = ev.target.closest('[data-rm]'); if (!b) return; const c = S.events.get(e0.id); put('events', { ...c, regs: c.regs.filter(r => r.id !== b.dataset.rm) }); upd(); };
@@ -413,6 +415,13 @@ function openEvent(id) {
   $('#rAdd').onclick = () => { const c = S.events.get(e0.id); const name = prompt('Name'); if (!name) return; const email = prompt('Email (optional)') || ''; put('events', { ...c, regs: [...(c.regs || []), { id: uid('r'), name: name.trim().slice(0, 80), email: email.trim().slice(0, 120), phone: '', n: 1, at: new Date().toISOString() }] }); upd(); };
   $('#rExp').onclick = () => { const c = S.events.get(e0.id); download('signups.csv', csv([['Name', 'Email', 'Phone', 'People', 'Signed up', 'Came']].concat((c.regs || []).map(r => [r.name, r.email, r.phone, r.n || 1, r.at, r.came ? 'yes' : ''])))); };
   $('#eDel').onclick = () => { closeDlg(); undoable('Event deleted.', () => del('events', e0.id)); };
+  const epb = () => { $('#evPicBox').innerHTML = pic ? `<img src="${esc(pic)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted" style="font-size:13px">No picture</span>'; $('#evPicX').hidden = !pic; };
+  $('#evPic').onchange = e => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onerror = () => toast('That file is not a picture we can read.'); im.onload = () => {
+    const sc = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    let out = c.toDataURL('image/jpeg', 0.82); for (let q = 0.7; out.length > 240000 && q > 0.3; q -= 0.1) out = c.toDataURL('image/jpeg', q);
+    if (out.length > 260000) return toast('That picture is too large. Try a smaller one.'); pic = out; epb(); }; im.src = fr.result; }; fr.readAsDataURL(f); };
+  $('#evPicX').onclick = () => { pic = ''; epb(); };
   $('#eMsg').onclick = () => { MSG.aud = 'event:' + e0.id; closeDlg(); location.hash = '#messages'; };
 }
 V.events = {

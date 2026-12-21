@@ -204,3 +204,8 @@ Uploading a logo under **Edit website → Logo and banner** creates the full set
 ## Recurring events
 
 In **Events**, set **Repeats** to *Every week* or *Every month* and choose a **Repeat until** date. The website lists each upcoming date (up to about four months ahead) and shows "Every Tuesday" or "Every month". Monthly events keep their day (a 31st falls on the last day of shorter months). Repeating events don't take online sign-ups, since each date would need its own spaces; use a one-off event for those.
+
+## Events banner and event pictures
+
+- **Events page banner:** **Edit website → Logo and banner → Events page banner** sets a picture used only at the top of the Events page. The site-wide banner stays on the other pages.
+- **Event pictures:** in an event's form, **Picture** adds an optional photo shown at the top of that event on the Events page. Pictures are shrunk automatically.

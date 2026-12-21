@@ -183,3 +183,5 @@ body.editing [data-edit]:hover{background:#ff7a5c22}
 body.editing [data-edit-unit],body.editing [data-edit-member]{outline:2px dashed #ff7a5c;outline-offset:4px;border-radius:4px;cursor:pointer}
 body.editing [data-edit-slot]{outline:2px dashed #ff7a5c;outline-offset:4px;border-radius:4px;cursor:pointer}
 body.editing [data-edit-event],body.editing [data-edit-group]{outline:2px dashed #ff7a5c;outline-offset:4px;border-radius:4px;cursor:pointer}
+.has-events-banner .ph{background:linear-gradient(rgba(61,15,34,.74),rgba(61,15,34,.82)),var(--banner-events) center/cover no-repeat}
+.ev-pic{grid-column:1/-1;width:100%;max-height:200px;object-fit:cover;border-radius:12px;margin:0 0 4px}
