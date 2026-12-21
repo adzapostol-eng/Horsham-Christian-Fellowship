@@ -283,3 +283,16 @@ body[data-page=home] .hero .btn.o,body[data-page=home] .dark .btn.o{color:#fff}
 body[data-page=home] .band .lede{color:#5b6478}
 body[data-page=home] .dark .lede,body[data-page=home] .hero .lede{color:#dfe6f5}
 body[data-page=home] .empty{background:#f6f3f1;color:#5b6478}
+
+/* ---- want to serve (home) ---- */
+.want-band{background:#f5f5f5}
+.want-band h2{color:#2f2f2f}
+.want-band .lede{color:#777;margin:0 auto}
+.wants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px;margin-top:40px;text-align:left}
+.want{background:#fff;border-radius:16px;border-top:6px solid var(--c,#e85d1a);padding:22px;box-shadow:0 8px 24px #0002;display:flex;flex-direction:column;gap:12px}
+.wtop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.want h3{font-size:22px;color:#2f2f2f}
+.wbadge{background:#dcf7ec;color:#0b7a4b;border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px}
+.wpos{list-style:none;margin:0;padding:0;display:grid;gap:8px;flex:1}
+.wpos li{display:flex;justify-content:space-between;color:#333;border-bottom:1px solid #eee;padding-bottom:8px}
+.want .btn{align-self:stretch}
