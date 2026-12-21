@@ -188,3 +188,7 @@ Select a ministry, sub-ministry or group on the **Ministries** page and press **
 ## Ministry banners and logos
 
 In a ministry's edit form, **Banner or logo** lets you upload a picture (shrunk automatically). It shows at the top of that ministry's card on the Ministries page, and as a small thumbnail on its sub-ministries and groups. Pictures are stored in the database; nothing is sent elsewhere.
+
+## Editing the website live
+
+Open **Edit website**. The preview shows the public site, with a bar at the top. Staff can click any highlighted text (church name, tagline, about us, service times, address) to change it in a box, and the change is saved for everyone straight away. The bar's **Manage … →** button opens the matching admin section, such as Our team, Ministries, Events, Groups or Giving. Visitors never see this.

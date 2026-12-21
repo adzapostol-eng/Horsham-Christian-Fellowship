@@ -61,9 +61,9 @@ function tabbar() {
 function chrome() {
   const all0 = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(HAS_TEAM ? [['/team', 'Our team', 'team']] : []), ...(EVS.length ? [['/events', 'Events', 'events']] : []), ...(GRS.length ? [['/groups', 'Groups', 'groups']] : []), ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit']];
   const links = [...arrange(all0, LAY.menu, LAY.menuHidden), [ME ? '/account' : '/login', ME ? 'My account' : 'Sign in', ME ? 'account' : 'login']];
-  $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/"><span data-brand="38" style="display:flex">${LOGO}</span><span>${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === (GIV.mode !== 'none' ? 'give' : 'serve') ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
+  $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/"><span data-brand="38" style="display:flex">${LOGO}</span><span data-edit="name">${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === (GIV.mode !== 'none' ? 'give' : 'serve') ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
   const contact = [SITE.address && esc(SITE.address).replace(/\n/g, ', '), SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`].filter(Boolean);
-  $('#ft').innerHTML = `<div class="wrap"><div><span data-brand="44" style="display:block;margin-bottom:10px"></span><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${HAS_TEAM ? '<a href="/team">Our team</a> · ' : ''}${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a> · <a href="${ME ? '/account' : '/login'}">${ME ? 'My account' : 'Sign in'}</a>${standalone() ? '' : ' · <a href="#" id="getApp">Get the app</a>'}<br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
+  $('#ft').innerHTML = `<div class="wrap"><div><span data-brand="44" style="display:block;margin-bottom:10px"></span><b data-edit="name">${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${HAS_TEAM ? '<a href="/team">Our team</a> · ' : ''}${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a> · <a href="${ME ? '/account' : '/login'}">${ME ? 'My account' : 'Sign in'}</a>${standalone() ? '' : ' · <a href="#" id="getApp">Get the app</a>'}<br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
 }
 
 /* ---------- shared pieces ---------- */
@@ -138,7 +138,7 @@ R.home = () => {
   $('#about').textContent = SITE.about || '';
   $('#vTimes').textContent = lines(SITE.services).join('\n') || 'Service times coming soon';
   const dl = [['Where', SITE.address], ['Email', SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, true], ['Phone', SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`, true]].filter(x => x[1]);
-  $('#vInfo').innerHTML = dl.length ? dl.map(([k, v, raw]) => `<div><dt>${k}</dt><dd>${raw ? v : esc(v)}</dd></div>`).join('') : '<div><dt>Contact</dt><dd>Add your address, email and phone in the admin settings.</dd></div>';
+  $('#vInfo').innerHTML = dl.length ? dl.map(([k, v, raw]) => `<div><dt>${k}</dt><dd${k === 'Where' ? ' data-edit="address"' : ''}>${raw ? v : esc(v)}</dd></div>`).join('') : '<div><dt>Contact</dt><dd>Add your address, email and phone in the admin settings.</dd></div>';
 };
 R.serve = () => {
   const sel = $('#fMin'), q = $('#fQ');
@@ -261,10 +261,38 @@ async function refreshOps() { try { OPS = await (await fetch('/api/public/opport
     ME = me.visitor || null; ME_DATA = me.visitor ? me : null;
     SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || []; HAS_TEAM = !!s.hasTeam; LAY = s.layout || LAY; BRAND = s.brand || BRAND;
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
-    chrome(); if (BRAND.banner) { document.body.classList.add('has-banner'); document.documentElement.style.setProperty('--banner', `url(/brand/banner?v=${encodeURIComponent(BRAND.v)})`); } window.applyBrand && window.applyBrand(); tabbar(); R[page]?.();
+    chrome(); staffBar(); if (BRAND.banner) { document.body.classList.add('has-banner'); document.documentElement.style.setProperty('--banner', `url(/brand/banner?v=${encodeURIComponent(BRAND.v)})`); } window.applyBrand && window.applyBrand(); tabbar(); R[page]?.();
     // Owners and administrators get a shortcut to the website editor.
     try { const me = await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json(); if (me.user && ['owner', 'admin'].includes(me.user.role) && window.top === window) { const a = document.createElement('a'); a.href = '/admin#website'; a.textContent = 'Edit website'; a.className = 'btn s'; a.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:50;box-shadow:0 6px 20px #0004;text-decoration:none'; document.body.append(a); } } catch {}
     if (page !== 'notfound') track();
   } catch { const m = $('main'); if (m) m.insertAdjacentHTML('afterbegin', '<div class="wrap"><div class="empty" style="margin:24px 0">We could not load this page. Please refresh to try again.</div></div>'); }
 })();
+
+/* ---------- live editing: staff see this inside the Edit website preview ---------- */
+const STAFF = (() => { try { return window.self !== window.top && window.parent && window.parent.APP && window.parent.APP.can ? window.parent.APP : null; } catch { return null; } })();
+const EDIT_FIELDS = { name: ['Church name', 'text', 80], tagline: ['Tagline', 'text', 140], about: ['About us', 'area', 1500], services: ['Service times (one per line)', 'area', 500], address: ['Address', 'area', 300] };
+const MANAGE = { home: ['website', 'Edit website'], ministries: ['ministries', 'Ministries'], serve: ['schedule', 'Schedule'], team: ['team', 'Our team'], events: ['events', 'Events'], groups: ['groups', 'Groups'], give: ['giving', 'Giving'] };
+function editField(k) {
+  const [label, kind, max] = EDIT_FIELDS[k], v = SITE[k] || '';
+  const input = kind === 'area' ? `<textarea name="v" rows="5" maxlength="${max}">${esc(v)}</textarea>` : `<input name="v" maxlength="${max}" value="${esc(v)}">`;
+  STAFF.openDlg('Edit ' + label.toLowerCase(), `<label>${esc(label)}${input}</label><p class="muted" style="margin:10px 0 0">Saved for everyone right away.</p>`, { ok: 'Save', onOk: fd => {
+    const val = String(fd.get('v') || '').trim();
+    if (k === 'name' && !val) return false;
+    STAFF.setSite({ ...STAFF.getSite(), [k]: val });
+    setTimeout(() => { const f = window.parent.document.getElementById('wsFrame'); if (f) f.src = f.src; }, 700);
+  } });
+}
+function staffBar() {
+  if (!STAFF) return;
+  document.body.classList.add('editing');
+  const m = MANAGE[page], bar = document.createElement('div');
+  bar.id = 'editBar';
+  bar.innerHTML = `<span>Click any highlighted text to change it.</span>${m ? `<button type="button" data-manage="${m[0]}">Manage ${esc(m[1])} →</button>` : ''}`;
+  document.body.prepend(bar);
+  bar.onclick = e => { const b = e.target.closest('[data-manage]'); if (b) window.parent.location.hash = b.dataset.manage; };
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-edit]'); if (!t || t.closest('#editBar')) return;
+    e.preventDefault(); e.stopPropagation(); editField(t.dataset.edit);
+  }, true);
+}
 }
