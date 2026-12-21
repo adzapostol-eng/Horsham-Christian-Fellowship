@@ -131,6 +131,9 @@ function publicSite() {
   };
 }
 const regCount = e => (e.regs || []).reduce((n, r) => n + (Number(r.n) || 1), 0);
+// Sign-ups for one date. One-off events keep all their sign-ups; a repeating event keeps each sign-up with its date (r.d).
+const regsOn = (e, date) => (e.regs || []).filter(r => !r.d || r.d === date);
+const countOn = (e, date) => regsOn(e, date).reduce((n, r) => n + (Number(r.n) || 1), 0);
 // Dates on which an event happens between two dates (inclusive). A repeating event has a rule: weekly or monthly, until a date.
 function occurrences(e, from, to) {
   if (!e.repeat) return e.date >= from && e.date <= to ? [e.date] : [];
@@ -154,7 +157,7 @@ function publicEvents() {
   return docs.all('events').filter(e => e.public && e.title && (e.repeat || e.date >= t))
     .flatMap(e => occurrences(e, t, to).map(date => ({
       id: e.id, title: e.title, date, start: e.start || '', end: e.end || '', location: e.location || '', description: e.description || '', image: unitImage(e),
-      repeat: e.repeat || '', register: !!e.reg && !e.repeat, spots: e.capacity > 0 && !e.repeat ? Math.max(0, e.capacity - regCount(e)) : null
+      repeat: e.repeat || '', register: !!e.reg, spots: e.capacity > 0 ? Math.max(0, e.capacity - countOn(e, date)) : null
     })))
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 60);
 }
@@ -280,10 +283,14 @@ async function api(req, res, url) {
     if (!name || !emailOk(email)) return send(res, 400, { error: 'Please give your name and a valid email address.' });
     const out = docs.tx(() => {
       const ev = docs.get('events', clean(b.eventId, 80));
-      if (!ev || !ev.public || !ev.reg || ev.date < localDate()) return { error: 'Sign-up for this event is not open.' };
-      if ((ev.regs || []).some(r => (r.email || '').toLowerCase() === email.toLowerCase())) return { error: 'This email address is already signed up.' };
-      if (ev.capacity > 0 && regCount(ev) + n > ev.capacity) return { error: ev.capacity - regCount(ev) > 0 ? `Only ${ev.capacity - regCount(ev)} spot${ev.capacity - regCount(ev) === 1 ? '' : 's'} left.` : 'Sorry, this event is full.' };
-      ev.regs = [...(ev.regs || []), { id: uid('r'), name, email, phone, n, at: new Date().toISOString(), web: true, ...(vis ? { vid: vis.id } : {}) }].slice(-2000);
+      if (!ev || !ev.public || !ev.reg) return { error: 'Sign-up for this event is not open.' };
+      const t = localDate(), date = ev.repeat ? clean(b.date, 10) : ev.date;
+      const when = ev.repeat ? occurrences(ev, t, addDays(t, 120)) : (ev.date >= t ? [ev.date] : []);
+      if (!when.includes(date)) return { error: 'Sign-up for this date is not open.' };
+      if (regsOn(ev, date).some(r => (r.email || '').toLowerCase() === email.toLowerCase())) return { error: 'This email address is already signed up.' };
+      const left = ev.capacity > 0 ? ev.capacity - countOn(ev, date) : Infinity;
+      if (left < n) return { error: left > 0 ? `Only ${left} spot${left === 1 ? '' : 's'} left.` : 'Sorry, this event is full.' };
+      ev.regs = [...(ev.regs || []), { id: uid('r'), name, email, phone, n, at: new Date().toISOString(), web: true, ...(ev.repeat ? { d: date } : {}), ...(vis ? { vid: vis.id } : {}) }].slice(-2000);
       docs.put('events', ev);
       return { ev };
     });
