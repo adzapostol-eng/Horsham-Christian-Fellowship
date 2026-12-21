@@ -167,3 +167,7 @@ The owner can open Settings → **Edit roles** to tick what each role can do, re
 ## Ministry leader contacts
 
 Each ministry or sub-ministry has a **Public contact** (name, email, optional phone) in its edit form. It's shown on the Ministries page and on open volunteer spots (a sub-ministry without one uses its parent's). Only what you type there is published; nothing comes from the people directory. The email link opens the visitor's own email app.
+
+## Member statuses
+
+In **People → Statuses** (owner and administrators) you can rename the built-in statuses (Member, Regular attender, Visitor, Child, Inactive) and add your own, such as "Youth" or "Moved away". A status that people still have can't be deleted. Built-in ones can be renamed but not removed, because the site uses them (for example, Inactive people are hidden by default).

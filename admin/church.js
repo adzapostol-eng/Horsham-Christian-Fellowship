@@ -4,7 +4,25 @@
 const A = window.APP;
 const { $, esc, uid, iso, parse, addDays, today, fmtDay, fmtTime, S, put, del, api, toast, openDlg, confirmDlg, closeDlg, undoable, stat, csv, download, paint, V, queueOp, uname, descIds, BK } = A;
 
-const STATUS = { member: 'Member', regular: 'Regular attender', visitor: 'Visitor', child: 'Child', inactive: 'Inactive' };
+const STATUS_BASE = { member: 'Member', regular: 'Regular attender', visitor: 'Visitor', child: 'Child', inactive: 'Inactive' };
+// Statuses are editable: built-in ones can be renamed, new ones can be added (saved with the website settings).
+const stMap = () => { const S0 = A.getSite(), m = { ...STATUS_BASE }; for (const [k, v] of Object.entries(S0.statusLabels || {})) if (k in m && v) m[k] = v; for (const c of S0.customStatuses || []) m[c.id] = c.label; return m; };
+const STATUS = new Proxy({}, { get: (_, k) => stMap()[k], ownKeys: () => Reflect.ownKeys(stMap()), has: (_, k) => k in stMap(), getOwnPropertyDescriptor: (_, k) => (k in stMap() ? { enumerable: true, configurable: true, value: stMap()[k] } : undefined) });
+function manageStatuses() {
+  const draw = () => {
+    const S0 = A.getSite(), custom = S0.customStatuses || [], used = k => people().filter(m => m.status === k).length;
+    const row = (k, label, isCustom) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input data-st="${esc(k)}" maxlength="30" value="${esc(label)}" style="flex:1"><span class="muted" style="width:70px;font-size:13px">${used(k)} ${used(k) === 1 ? 'person' : 'people'}</span>${isCustom ? `<button type="button" class="btn s d" data-delst="${esc(k)}" ${used(k) ? 'disabled title="Move these people to another status first"' : ''}>Delete</button>` : '<span style="width:64px"></span>'}</div>`;
+    return Object.entries(STATUS_BASE).map(([k]) => row(k, stMap()[k], false)).join('') + custom.map(c => row(c.id, c.label, true)).join('') + `<div style="display:flex;gap:8px;margin-top:12px"><input id="stNew" maxlength="30" placeholder="New status, e.g. Youth, Leader, Moved away" style="flex:1"><button type="button" class="btn s" id="stAdd">Add</button></div>`;
+  };
+  const save = () => { const S0 = A.getSite(), labels = {}, custom = (S0.customStatuses || []).map(c => ({ ...c })); for (const i of document.querySelectorAll('[data-st]')) { const k = i.dataset.st, v = i.value.trim(); if (!v) continue; const c = custom.find(x => x.id === k); if (c) c.label = v; else if (STATUS_BASE[k] && v !== STATUS_BASE[k]) labels[k] = v; } A.setSite({ ...S0, statusLabels: labels, customStatuses: custom }); };
+  openDlg('Member statuses', '<p class="muted" style="margin:0 0 12px">Rename a status or add your own. The five built-in ones can be renamed but not removed.</p><div id="stBox">' + draw() + '</div>', { ok: 'Save', onOk: () => { save(); toast('Statuses saved.'); const sel = document.getElementById('mSt'); if (sel) { const cur = sel.value; sel.innerHTML = '<option value="">All active</option>' + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''); sel.value = cur; } A.paint(); } });
+  const box = document.getElementById('stBox');
+  box.onclick = e => {
+    const S0 = A.getSite();
+    if (e.target.id === 'stAdd') { const v = document.getElementById('stNew').value.trim(); if (!v) return; if (Object.values(stMap()).some(x => x.toLowerCase() === v.toLowerCase())) { toast('That status already exists.'); return; } save(); A.setSite({ ...A.getSite(), customStatuses: [...(A.getSite().customStatuses || []), { id: 's' + Math.random().toString(36).slice(2, 8), label: v }] }); box.innerHTML = draw(); return; }
+    const d = e.target.closest('[data-delst]'); if (d) { save(); A.setSite({ ...A.getSite(), customStatuses: (A.getSite().customStatuses || []).filter(c => c.id !== d.dataset.delst) }); box.innerHTML = draw(); }
+  };
+}
 const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const lc = t => String(t || '').trim().toLowerCase();
@@ -115,7 +133,7 @@ function peopleBody() {
   return stats + bd + table;
 }
 V.members = {
-  shell() { return `<div class="top"><div><h1>People</h1><p>Your church directory: members, regulars, visitors and households.</p></div><div class="bar"><button type="button" class="btn" id="mImp">Import volunteers</button><button type="button" class="btn" id="mExp">Export CSV</button><button type="button" class="btn p" id="mAdd">Add person</button></div></div>
+  shell() { return `<div class="top"><div><h1>People</h1><p>Your church directory: members, regulars, visitors and households.</p></div><div class="bar"><button type="button" class="btn" id="mImp">Import volunteers</button><button type="button" class="btn" id="mExp">Export CSV</button>${A.can('settings') ? '<button type="button" class="btn" id="mStat">Statuses</button>' : ''}<button type="button" class="btn p" id="mAdd">Add person</button></div></div>
    <div class="bar" style="margin-bottom:16px"><input id="mQ" type="search" placeholder="Search name, email, phone or household" value="${esc(MB.q)}" style="flex:1;min-width:220px"><select id="mTab" style="width:auto" aria-label="View"><option value="people">People</option><option value="households">Households</option><option value="accounts">Website accounts</option></select><select id="mSt" style="width:auto" aria-label="Status"><option value="">All active</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select id="mTag" style="width:auto" aria-label="Tag"><option value="">Any tag</option>${allTags().map(t => `<option>${esc(t)}</option>`).join('')}</select></div><div id="body"></div>`; },
   body: peopleBody,
   bind() {
@@ -123,6 +141,7 @@ V.members = {
     $('#mQ').oninput = e => { MB.q = e.target.value; paint(); };
     $('#mTab').onchange = e => { MB.tab = e.target.value; if (MB.tab === 'accounts') loadAcc(); paint(); };
     if (MB.tab === 'accounts') loadAcc();
+    if ($('#mStat')) $('#mStat').onclick = manageStatuses;
     $('#mSt').onchange = e => { MB.status = e.target.value; paint(); };
     $('#mTag').onchange = e => { MB.tag = e.target.value; paint(); };
     $('#mAdd').onclick = () => openMember(null);
