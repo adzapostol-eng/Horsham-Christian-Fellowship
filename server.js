@@ -50,14 +50,6 @@ function readJson(req, limit = 2e6) {
     req.on('error', reject);
   });
 }
-function readRaw(req, limit = 1e6) {
-  return new Promise((resolve, reject) => {
-    let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > limit) { reject(Object.assign(new Error('Too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
-  });
-}
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=').map(decodeURIComponent)).filter(a => a[0]));
 const isHttps = req => process.env.COOKIE_SECURE === '1' || req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted;
 const sessionCookie = (req, token, maxAge) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps(req) ? '; Secure' : ''}`;
@@ -125,22 +117,6 @@ async function api(req, res, url) {
     const b = await readJson(req, 2000);
     if (!limited('hit:' + ip(req), 200, 6e5)) trk(req, { path: b.path, ref: b.ref, type: b.type });
     return send(res, 204, '');
-  }
-  if (p === '/api/public/give' && m === 'POST') {
-    if (limited('give:' + ip(req), 10, 6e5)) return send(res, 429, { error: 'Too many attempts. Please try again in a few minutes.' });
-    const b = await readJson(req, 5000);
-    const origin = (process.env.PUBLIC_URL || '').replace(/\/+$/, '') || `${isHttps(req) ? 'https' : 'http'}://${req.headers.host}`;
-    try {
-      const url = await giving.checkout({ amount: Number(b.amount), fund: clean(b.fund, 80), recurring: b.recurring === true, email: clean(b.email, 120), origin });
-      return send(res, 200, { url });
-    } catch (e) { return send(res, e.status || 502, { error: e.status ? e.message : 'We could not start checkout. Please try again.' }); }
-  }
-  if (p === '/api/stripe/webhook' && m === 'POST') {
-    const raw = await readRaw(req);
-    if (!giving.verify(raw, req.headers['stripe-signature'])) return send(res, 400, { error: 'Bad signature' });
-    let ev; try { ev = JSON.parse(raw); } catch { return send(res, 400, { error: 'Bad JSON' }); }
-    giving.handle(ev);
-    return send(res, 200, { received: true });
   }
   if (p === '/api/public/signup' && m === 'POST') {
     if (limited('pub:' + ip(req), 15, 6e5)) return send(res, 429, { error: 'Too many sign-ups from here. Please try again later.' });

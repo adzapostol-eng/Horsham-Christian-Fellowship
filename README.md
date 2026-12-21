@@ -64,26 +64,16 @@ The admin has an **Analytics** page with two tabs and a date range (7 days to 12
 
 Website counting is first-party and anonymous. It sets no cookies, stores no IP addresses and sends nothing to other companies. A visitor is a hash that changes every day, so nobody can be followed across days. Visitors who send Do Not Track or Global Privacy Control, and obvious bots, are not counted. Visit records older than 13 months are deleted automatically. To see where a link's visitors come from, add `?utm_source=newsletter` to it.
 
-## Online giving
+## Giving
 
-The public site has a **Give** page (one-time or monthly, preset or custom amount, choose a fund). Payment happens on Stripe's own checkout page, so card details never touch your server.
+The public site has a **Give** page, and the admin has a **Giving** page. Nothing here uses a payment company or any online service: the site never handles card details.
 
-Set it up:
+- **Show how to give:** in **Giving**, set "Giving method" to "Bank, cheque or in person" and write your instructions (the offering at services, a cheque address, bank transfer details, who to ask). Optionally add a **Bank or payment link** with button text, such as your bank's online payment page, and it shows as a button under the text.
+- **One link instead:** choose "One link to my own giving service" and paste a link; the Give page then shows a single "Give online" button.
+- **Keep your own records:** use **Record a gift** for cash, cheque and bank-transfer gifts (amount, date, fund, optional donor name and email, note). They count in the totals, monthly chart, by-fund bars and CSV export, and can be deleted.
+- Funds and currency are set in the same page. If nothing is written, the Give link is hidden.
 
-1. Create a free Stripe account at stripe.com and copy your **secret key** (Developers, API keys).
-2. In Render, add the environment variables `STRIPE_SECRET_KEY` (starts `sk_`) and `PUBLIC_URL` (e.g. `https://your-site.onrender.com`).
-3. In Stripe, Developers, Webhooks, add an endpoint `https://your-site/api/stripe/webhook` listening for: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `charge.refunded`.
-4. Copy that endpoint's signing secret (starts `whsec_`) into the environment variable `STRIPE_WEBHOOK_SECRET`, then redeploy.
-
-Funds, suggested amounts, currency and a thank-you message are edited in the admin under **Giving**, which also shows totals, a monthly chart, gifts by fund, recent gifts and a CSV export. To use your own giving service instead (Tithe.ly, PayPal, Planning Center, etc.), paste its https link under **Giving**, set "Giving method" to your own link, and the Give page will send donors there, even if Stripe is connected. The link is also the fallback when Stripe is not connected; with neither, the Give link is hidden. Gifts made through an outside link are not counted in the admin totals.
-
-Gifts are recorded only from Stripe's signed webhooks (duplicates are ignored, refunds are marked). Receipts, tax statements and Stripe fees are handled in your Stripe account; check your local rules on giving receipts. `STRIPE_API_BASE` exists only for automated tests.
-
-### Giving without any online service
-
-If you don't use Stripe or any other online service, nothing needs connecting. In **Giving**, set "Giving method" to "No online giving", write how people can give (the offering at services, a cheque address, bank transfer details, who to ask) and save. The Give page shows that text. Nothing is charged or tracked online.
-
-To give people somewhere to click, add a **Bank or payment link** (your bank's online payment page, for instance) and button text; it shows as a button under your instructions. To keep your own records, use **Record a gift** on the Giving page for cash, cheque and bank-transfer gifts (amount, date, fund, optional donor name and email, note). They count in the totals, chart and CSV export, and gifts you recorded by hand can be deleted. Gifts from Stripe cannot be deleted.
+Receipts and tax statements for donors are the church's responsibility; check your local rules.
 
 ## Security notes
 
