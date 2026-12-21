@@ -487,7 +487,7 @@ async function api(req, res, url) {
     }
     return send(res, 404, { error: 'Not found' });
   }
-  if (p === '/api/admin/brand' && m === 'GET') { if (!roles.can(me.role, 'settings')) return send(res, 403, { error: 'Your role does not allow this.' }); const b = docs.get('settings', 'brand') || {}; return send(res, 200, { logo: brandImg('logo') ? b.logo : '', banner: brandImg('banner') ? b.banner : '', icon192: brandImg('icon192') ? b.icon192 : '', icon512: brandImg('icon512') ? b.icon512 : '' }); }
+  if (p === '/api/admin/brand' && m === 'GET') { if (!roles.can(me.role, 'settings')) return send(res, 403, { error: 'Your role does not allow this.' }); const b = docs.get('settings', 'brand') || {}; return send(res, 200, { logo: brandImg('logo') ? b.logo : '', banner: brandImg('banner') ? b.banner : '', icon192: brandImg('icon192') ? b.icon192 : '', icon512: brandImg('icon512') ? b.icon512 : '', icon16: brandImg('icon16') ? b.icon16 : '', icon32: brandImg('icon32') ? b.icon32 : '' }); }
   if (p === '/api/admin/users' && m === 'GET') return send(res, 200, { users: users.list(), me, roles: Object.fromEntries(Object.entries(roles.ROLES).map(([k, v]) => [k, { label: v.label, desc: v.desc }])) });
   if (p === '/api/admin/users' && m === 'POST') {
     const b = await readJson(req, 1e4);
@@ -550,6 +550,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/healthz') return send(res, 200, 'ok');
     if (url.pathname === '/brand/logo' && req.method === 'GET') return sendBrand(req, res, 'logo');
     if (url.pathname === '/brand/icon-192.png' && req.method === 'GET') return sendBrand(req, res, 'icon192');
+    if (url.pathname === '/brand/favicon-16.png' && req.method === 'GET') return sendBrand(req, res, 'icon16');
+    if ((url.pathname === '/brand/favicon-32.png' || url.pathname === '/favicon.ico') && req.method === 'GET') return sendBrand(req, res, 'icon32');
     if (url.pathname === '/brand/icon-512.png' && req.method === 'GET') return sendBrand(req, res, 'icon512');
     if (url.pathname === '/brand/banner' && req.method === 'GET') return sendBrand(req, res, 'banner');
     if (url.pathname === '/sw.js') return fs.readFile(path.join(ROOT, 'public/sw.js'), (e, buf) => { if (e) return send(res, 404, 'Not found'); res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }); res.end(buf); });

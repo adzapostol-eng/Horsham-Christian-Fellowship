@@ -196,3 +196,7 @@ Open **Edit website**. The preview shows the public site, with a bar at the top.
 - On the **Serve** page of the preview, click a volunteer spot's **role** to edit that shift (role, time, number needed, notes).
 - In the **Edit website** preview you can now also click an **event** or **group** name (opens its editor), the **giving note**, **how to give** and **bank details** text, the **bank button**, and the **contact email, phone and address** on the home page.
 - Still fixed text (not settings): the page titles and intro lines such as "Ways to serve", "Our events" and "Plan your visit".
+
+## Favicons
+
+Uploading a logo under **Edit website → Logo and banner** creates the full set of browser and home-screen icons automatically: 16 and 32 pixel tab icons, `/favicon.ico`, and the 192 and 512 pixel app icons (including the Apple touch icon). Each is the square church icon on the church's colour.

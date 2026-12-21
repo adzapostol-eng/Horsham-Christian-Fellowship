@@ -4,9 +4,15 @@
   // The browser-tab icon: the square icon made from the logo (falls back to the logo itself).
   const setFavicon = () => {
     const sq = new Image();
-    sq.onload = () => { const href = '/brand/icon-192.png?v=' + Date.now(); const l = document.querySelector('link[rel=icon]') || Object.assign(document.head.appendChild(document.createElement('link')), { rel: 'icon' }); l.removeAttribute('type'); l.href = href; };
-    sq.onerror = () => { const l = document.querySelector('link[rel=icon]'); if (l && img) { l.removeAttribute('type'); l.href = img.src; } };
-    sq.src = '/brand/icon-192.png';
+    const v = Date.now();
+    const sizes = [[16, '/brand/favicon-16.png'], [32, '/brand/favicon-32.png']];
+    const ok = new Image();
+    ok.onload = () => {
+      document.querySelectorAll('link[rel=icon]').forEach(l => l.remove());
+      for (const [n, src] of sizes) { const l = document.createElement('link'); l.rel = 'icon'; l.type = 'image/png'; l.sizes = n + 'x' + n; l.href = src + '?v=' + v; document.head.appendChild(l); }
+      document.querySelectorAll('link[rel=apple-touch-icon]').forEach(l => l.remove()); const big = document.createElement('link'); big.rel = 'apple-touch-icon'; big.href = '/brand/icon-192.png?v=' + v; document.head.appendChild(big);
+    };
+    ok.src = '/brand/favicon-32.png';
   };
   const put = () => {
     if (img) {
