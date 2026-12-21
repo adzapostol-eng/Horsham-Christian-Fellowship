@@ -1,4 +1,4 @@
-// Flock: public church website + volunteer scheduling admin, in one small Node server.
+// Horsham Christian Fellowship: public church website + volunteer scheduling admin, in one small Node server.
 // No third-party packages: node:http for the web, node:sqlite for storage.
 const http = require('node:http');
 const fs = require('node:fs');
@@ -278,4 +278,4 @@ const server = http.createServer(async (req, res) => {
     if (!e.status) console.error(e);
   }
 });
-server.listen(PORT, () => console.log(`Flock is running on http://localhost:${PORT}  (admin: /admin)`));
+server.listen(PORT, () => console.log(`Church site is running on http://localhost:${PORT}  (admin: /admin)`));
