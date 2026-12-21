@@ -79,6 +79,10 @@ Funds, suggested amounts, currency and a thank-you message are edited in the adm
 
 Gifts are recorded only from Stripe's signed webhooks (duplicates are ignored, refunds are marked). Receipts, tax statements and Stripe fees are handled in your Stripe account; check your local rules on giving receipts. `STRIPE_API_BASE` exists only for automated tests.
 
+### Giving without any online service
+
+If you don't use Stripe or any other online service, nothing needs connecting. In **Giving**, set "Giving method" to "No online giving", write how people can give (the offering at services, a cheque address, bank transfer details, who to ask) and save. The Give page shows that text. Nothing is charged or tracked online, and the Giving totals stay empty.
+
 ## Security notes
 
 - Passwords are hashed with scrypt. Sessions are HttpOnly, SameSite cookies that last 30 days.
