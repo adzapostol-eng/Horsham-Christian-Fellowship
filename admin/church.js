@@ -35,6 +35,7 @@ function householdOpts(sel) { return `<option value="">No household</option>${[.
 function openMember(id, preset = {}) {
   const isNew = !id, m = isNew ? { id: uid('m'), first: '', last: '', email: '', phone: '', address: '', birthday: '', status: 'visitor', familyId: '', tags: [], notes: '', joined: today(), ...preset } : S.members.get(id);
   if (!m) return;
+  let teamPhoto = m.teamPhoto || '';
   const hist = isNew ? [] : attendanceOf(m.id), gs = isNew ? [] : groupsOf(m.id);
   const fam = m.familyId ? people().filter(x => x.familyId === m.familyId && x.id !== m.id) : [];
   const cutoff = addDays(today(), -84), recent = hist.filter(a => a.date >= cutoff).length;
@@ -46,6 +47,12 @@ function openMember(id, preset = {}) {
    <label id="m-famnew" hidden>New household name<input name="famName" placeholder="e.g. The Brown family" value="${esc(m.last ? 'The ' + m.last + ' family' : '')}"></label>
    <label>Address<textarea name="address" rows="2">${esc(m.address)}</textarea></label>
    <label>Tags <span class="muted" style="font-weight:500">comma separated, e.g. youth, new member, elder</span><input name="tags" value="${esc(tagsOf(m).join(', '))}"></label>
+   <details ${m.onTeam ? 'open' : ''}><summary style="font-weight:600;cursor:pointer;margin-bottom:8px">Meet our team page</summary>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="onTeam" ${m.onTeam ? 'checked' : ''}> Show this person on the public website</label>
+    <div class="two"><label>Title<input name="teamTitle" maxlength="80" placeholder="e.g. Senior Pastor" value="${esc(m.teamTitle)}"></label><label>Order <span class="muted" style="font-weight:500">1 shows first</span><input type="number" name="teamOrder" min="1" max="99" value="${esc(m.teamOrder)}"></label></div>
+    <label>Short bio<textarea name="teamBio" rows="4" maxlength="1200">${esc(m.teamBio)}</textarea></label>
+    <div style="display:flex;gap:12px;align-items:center"><img id="tPhoto" alt="" width="64" height="64" style="border-radius:50%;object-fit:cover;background:#eee;${m.teamPhoto ? '' : 'display:none'}" src="${m.teamPhoto ? esc(m.teamPhoto) : ''}"><label style="flex:1">Photo <span class="muted" style="font-weight:500">optional, shrunk automatically</span><input type="file" id="tFile" accept="image/*"></label><button type="button" class="btn s g" id="tClear">Remove</button></div>
+    <p class="muted" style="margin:6px 0 0;font-size:13px">Only the name, title, bio and photo are shown publicly. Email, phone and notes stay private.</p></details>
    <label>Private notes <span class="muted" style="font-weight:500">only staff can see these</span><textarea name="notes" rows="3">${esc(m.notes)}</textarea></label>
    ${isNew ? '' : `<div><div style="font-weight:600;font-size:14px;margin-bottom:6px">At a glance</div><p style="margin:0" class="muted">${hist.length ? `Last at church ${esc(dayLabel(hist[0].date))}. ${recent} time${recent === 1 ? '' : 's'} in the last 12 weeks, ${hist.length} in total.` : 'No attendance recorded yet.'}</p>
    ${gs.length ? `<p style="margin:6px 0 0">Groups: ${gs.map(g => esc(g.name)).join(', ')}</p>` : ''}
@@ -56,9 +63,15 @@ function openMember(id, preset = {}) {
        const first = fd.get('first').trim(), last = fd.get('last').trim();
        let familyId = fd.get('familyId');
        if (familyId === '__new') { const f = { id: uid('f'), name: fd.get('famName').trim() || (last ? 'The ' + last + ' family' : 'New household') }; put('families', f); familyId = f.id; }
-       put('members', { ...m, first, last, name: [first, last].filter(Boolean).join(' '), email: fd.get('email').trim(), phone: fd.get('phone').trim(), status: fd.get('status'), birthday: fd.get('birthday'), joined: fd.get('joined'), familyId, address: fd.get('address').trim(), tags: fd.get('tags').split(',').map(x => x.trim()).filter(Boolean), notes: fd.get('notes').trim() });
+       put('members', { ...m, first, last, name: [first, last].filter(Boolean).join(' '), email: fd.get('email').trim(), phone: fd.get('phone').trim(), status: fd.get('status'), birthday: fd.get('birthday'), joined: fd.get('joined'), familyId, address: fd.get('address').trim(), tags: fd.get('tags').split(',').map(x => x.trim()).filter(Boolean), notes: fd.get('notes').trim(), onTeam: fd.get('onTeam') === 'on', teamTitle: fd.get('teamTitle').trim(), teamBio: fd.get('teamBio').trim(), teamOrder: fd.get('teamOrder') ? +fd.get('teamOrder') : '', teamPhoto });
        if (preset.after) preset.after(m.id);
      } });
+  const tf = $('#tFile'), tp = $('#tPhoto');
+  tf.onchange = () => { const f = tf.files[0]; if (!f) return; const rd = new FileReader(), im = new Image();
+    im.onload = () => { const n = 240, c = document.createElement('canvas'); c.width = c.height = n; const w = im.naturalWidth || im.width || n, h = im.naturalHeight || im.height || n, side = Math.min(w, h), x = (w - side) / 2, y = (h - side) / 2; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); g.drawImage(im, x, y, side, side, 0, 0, n, n); teamPhoto = c.toDataURL('image/jpeg', 0.82); tp.src = teamPhoto; tp.style.display = ''; };
+    im.onerror = () => toast('That file is not an image.');
+    rd.onload = () => { im.src = rd.result; }; rd.readAsDataURL(f); };
+  $('#tClear').onclick = () => { teamPhoto = ''; tp.style.display = 'none'; tf.value = ''; };
   $('#m-fam').onchange = e => { $('#m-famnew').hidden = e.target.value !== '__new'; };
   const del_ = $('#mDel'); if (del_) del_.onclick = () => { closeDlg(); undoable(nameOf(m) + ' deleted.', () => { del('members', m.id); for (const g of S.groups.values()) if ((g.memberIds || []).includes(m.id)) put('groups', { ...g, memberIds: g.memberIds.filter(x => x !== m.id) }); }); };
   const vol = $('#mVol'); if (vol) vol.onclick = () => { const pid = uid('p'); put('people', { id: pid, name: nameOf(m), email: m.email, phone: m.phone, unitIds: [], blackouts: [], memberId: m.id }); put('members', { ...m, personId: pid }); closeDlg(); toast(nameOf(m) + ' added to volunteers.'); };

@@ -89,6 +89,7 @@ function publicSite() {
     site: { name: site.name, tagline: site.tagline, about: site.about, services: site.services, address: site.address, email: site.email, phone: site.phone },
     giving: giving.publicInfo(),
     events: publicEvents(),
+    hasTeam: docs.all('members').some(m => m.onTeam && m.name),
     groups: docs.all('groups').filter(g => g.open && g.name).map(g => ({ id: g.id, name: g.name, description: g.description || '', day: g.day || '', time: g.time || '', place: g.place || '' })).sort((a, b) => a.name.localeCompare(b.name)),
     ministries: units.map(u => ({ id: u.id, name: u.name, kind: u.kind, parentId: map.has(u.parentId) ? u.parentId : null, description: u.description || '', color: unitColor(map, u.id) }))
   };
@@ -126,6 +127,13 @@ async function api(req, res, url) {
 
   // Public
   if (p === '/api/public/site' && m === 'GET') return send(res, 200, publicSite());
+  if (p === '/api/public/team' && m === 'GET') {
+    // Only people an administrator has chosen to show on the "Meet our team" page, and only these fields.
+    return send(res, 200, docs.all('members').filter(x => x.onTeam && x.name).sort((a, b) => (Number(a.teamOrder) || 99) - (Number(b.teamOrder) || 99) || a.name.localeCompare(b.name)).map(x => ({
+      id: x.id, name: x.name, title: clean(x.teamTitle, 80), bio: clean(x.teamBio, 1200).slice(0, 1200),
+      photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.teamPhoto || '') && x.teamPhoto.length < 90000 ? x.teamPhoto : ''
+    })));
+  }
   if (p === '/api/public/opportunities' && m === 'GET') return send(res, 200, publicOpportunities());
   if (p === '/api/public/hit' && m === 'POST') {
     const b = await readJson(req, 2000);
@@ -381,7 +389,7 @@ async function api(req, res, url) {
   return send(res, 404, { error: 'Not found' });
 }
 
-const PAGES = { '/': 'public/index.html', '/serve': 'public/serve.html', '/give': 'public/give.html', '/ministries': 'public/ministries.html', '/events': 'public/events.html', '/groups': 'public/groups.html', '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/login': 'admin/login.html' };
+const PAGES = { '/': 'public/index.html', '/serve': 'public/serve.html', '/give': 'public/give.html', '/ministries': 'public/ministries.html', '/events': 'public/events.html', '/groups': 'public/groups.html', '/team': 'public/team.html', '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/login': 'admin/login.html' };
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');

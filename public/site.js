@@ -17,7 +17,7 @@ const refSource = () => {
 };
 const track = type => { try { fetch('/api/public/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, type, ref: refSource() }), keepalive: true }).catch(() => {}); } catch {} };
 
-let SITE = {}, MINS = [], OPS = [], GIV = { mode: 'none' }, EVS = [], GRS = [];
+let SITE = {}, MINS = [], OPS = [], GIV = { mode: 'none' }, EVS = [], GRS = [], HAS_TEAM = false;
 const byId = id => MINS.find(m => m.id === id);
 const kids = id => MINS.filter(m => (m.parentId || null) === (id || null)).sort((a, b) => a.name.localeCompare(b.name));
 const desc = id => [id, ...kids(id).flatMap(k => desc(k.id))];
@@ -26,10 +26,10 @@ const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean
 
 /* ---------- chrome ---------- */
 function chrome() {
-  const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(EVS.length ? [['/events', 'Events', 'events']] : []), ...(GRS.length ? [['/groups', 'Groups', 'groups']] : []), ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit']];
+  const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(HAS_TEAM ? [['/team', 'Our team', 'team']] : []), ...(EVS.length ? [['/events', 'Events', 'events']] : []), ...(GRS.length ? [['/groups', 'Groups', 'groups']] : []), ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit']];
   $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/">${LOGO}<span>${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === (GIV.mode !== 'none' ? 'give' : 'serve') ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
   const contact = [SITE.address && esc(SITE.address).replace(/\n/g, ', '), SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`].filter(Boolean);
-  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
+  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${HAS_TEAM ? '<a href="/team">Our team</a> · ' : ''}${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
 }
 
 /* ---------- shared pieces ---------- */
@@ -149,13 +149,21 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-grp]');
   if (g) { const gr = GRS.find(x => x.id === g.dataset.grp); if (gr) simpleForm('Ask to join', `<b>${esc(gr.name)}</b>`, '<label>Anything we should know? <span class="note" style="display:inline">optional</span><textarea name="message" maxlength="500"></textarea></label>', 'Send request', '/api/public/group-join', { groupId: gr.id }, `Thanks! A group leader will be in touch about ${gr.name}.`); }
 });
+R.team = async () => {
+  const box = $('#teamList');
+  try {
+    const list = await (await fetch('/api/public/team')).json();
+    const ini = n => String(n).split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    box.innerHTML = list.length ? `<div class="teamgrid">${list.map(m => `<article class="tm">${m.photo ? `<img src="${esc(m.photo)}" alt="Photo of ${esc(m.name)}" width="120" height="120">` : `<span class="tmav" aria-hidden="true">${esc(ini(m.name))}</span>`}<h3>${esc(m.name)}</h3>${m.title ? `<p class="meta" style="margin:0 0 8px">${esc(m.title)}</p>` : ''}${m.bio ? `<p style="white-space:pre-wrap;margin:0">${esc(m.bio)}</p>` : ''}</article>`).join('')}</div>` : '<div class="empty">Our team will be introduced here soon.</div>';
+  } catch { box.innerHTML = '<div class="empty">We could not load this page. Please refresh.</div>'; }
+};
 R.notfound = () => {};
 
 async function refreshOps() { try { OPS = await (await fetch('/api/public/opportunities')).json(); R[page]?.(); } catch {} }
 (async () => {
   try {
     const [s, o] = await Promise.all([fetch('/api/public/site').then(r => r.json()), fetch('/api/public/opportunities').then(r => r.json())]);
-    SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || [];
+    SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || []; HAS_TEAM = !!s.hasTeam;
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
     chrome(); R[page]?.();
     if (page !== 'notfound') track();
