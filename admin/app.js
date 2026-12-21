@@ -379,7 +379,7 @@ V.giving={shell(){return `<div class="top"><div><h1>Giving</h1><p>Gifts, funds a
   $('#gvDays').value=GV.days;$('#gvDays').onchange=e=>{GV.days=+e.target.value;GV.d=null;paint();loadGV()};$('#gvExport').onclick=exportGifts;$('#gvAdd').onclick=recordGift;$('#body').onclick=e=>{const b=e.target.closest('[data-delgift]');if(b)confirmDlg('Delete this gift?','This removes the gift you recorded by hand. It cannot be undone.','Delete',async()=>{try{await api('/api/admin/giving/gift/'+encodeURIComponent(b.dataset.delgift),{method:'DELETE'});toast('Gift deleted.');loadGV()}catch(x){toast(x.message)}})};GV.d=null;loadGV()},
  body(){if(GV.err&&!GV.d)return `<div class="banner">Could not load giving: ${esc(GV.err)}</div>`;if(!GV.d)return '<div class="loading" style="min-height:30vh">Loading…</div>';return givingHTML(GV.d)}};
 
-V.settings={shell(){return `<div class="top"><div><h1>Settings</h1><p>Your public website, admin accounts and data.</p></div><div class="bar"><button type="button" class="btn" id="installApp">Install app</button><a class="btn" href="/" target="_blank" rel="noopener" style="text-decoration:none">View website</a></div></div>
+V.settings={shell(){return `<div class="top"><div><h1>Settings</h1><p>Your public website, admin accounts and data.</p></div><div class="bar"><button type="button" class="btn" id="installApp">Install app</button><button type="button" class="btn" id="arrNav">Arrange menu</button><a class="btn" href="/" target="_blank" rel="noopener" style="text-decoration:none">View website</a></div></div>
  <form class="panel" id="siteForm"><h2>Public website</h2><p>Shown on your church's home page, ministries page and serve page.</p><div class="form">
   <label>Church name<input name="name" id="s-name" required maxlength="80"></label>
   <label>Tagline<input name="tagline" id="s-tag" maxlength="140"></label>
@@ -393,7 +393,7 @@ V.settings={shell(){return `<div class="top"><div><h1>Settings</h1><p>Your publi
  <form class="panel" id="pwForm"><h2>Your password</h2><p>Changing it signs you out everywhere else.</p><div class="form"><div class="two"><label>Current password<input type="password" name="current" id="pw-cur" required autocomplete="current-password"></label><label>New password<input type="password" name="next" id="pw-new" required minlength="8" autocomplete="new-password"></label></div><div><button type="submit" class="btn">Change password</button></div></div></form>
  <section class="panel" id="dataSec"><h2>Data</h2><p>Load a sample church to try things out, or remove everything to start fresh.</p><div id="body"></div></section>`},
  bind(){
-  $('#installApp').onclick=installHelp;
+  $('#installApp').onclick=installHelp;$('#arrNav').onclick=arrangeMenu;
   const f=$('#siteForm');for(const [k,v] of Object.entries({name:SITE.name,tagline:SITE.tagline,about:SITE.about,services:SITE.services,address:SITE.address,email:SITE.email,phone:SITE.phone}))f.elements[k].value=v||'';
   f.onsubmit=e=>{e.preventDefault();const fd=new FormData(f);SITE={...SITE,...Object.fromEntries([...fd].map(([k,v])=>[k,String(v).trim()])),id:'site',sample:false};queueOp('settings','site',SITE);toast('Website details saved.')};
   const loadUsers=async()=>{try{const d=await api('/api/admin/users');const rs=d.roles,isOwner=d.me.role==='owner',assignable=Object.entries(rs).filter(([k])=>k!=='owner'&&(k!=='admin'||isOwner));$('#n-role').innerHTML=assignable.map(([k,v])=>`<option value="${k}" ${k==='coordinator'?'selected':''}>${esc(v.label)}</option>`).join('');$('#roleKey').innerHTML=Object.values(rs).map(v=>`<b>${esc(v.label)}:</b> ${esc(v.desc)}`).join('<br>');
@@ -456,10 +456,22 @@ addEventListener('hashchange',route);
 function loadSample(){if(!window.flockSample){toast('Sample data is unavailable.');return}const d=window.flockSample(today());for(const c of SCHED)for(const o of d[c])put(c,o);toast('Sample church loaded.')}
 $('#logoutBtn').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST'})}catch{}location.href='/admin/login'};
 
+/* ---------- admin menu order (saved on this device) ---------- */
+function applyNavOrder(){const nav=$('#nav');let o=[];try{o=JSON.parse(localStorage.getItem('hcf_nav')||'[]')}catch{}
+  for(const v of o){const a=nav.querySelector(`a[data-v="${v}"]`);if(a)nav.append(a)}
+  const rest=[...nav.querySelectorAll('a')].filter(a=>!o.includes(a.dataset.v));for(const a of rest)nav.append(a)}
+function arrangeMenu(){const nav=[...document.querySelectorAll('#nav a[data-v]')].filter(a=>!a.hidden);
+  const draw=()=>{const cur=[...document.querySelectorAll('#nav a[data-v]')].filter(a=>!a.hidden);
+    $('#navList').innerHTML=cur.map((a,i)=>`<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><span style="flex:1;font-weight:600">${esc(a.textContent.trim())}</span><button type="button" class="btn s g" data-n="${a.dataset.v}" data-d="-1" ${i?'':'disabled'}>↑</button><button type="button" class="btn s g" data-n="${a.dataset.v}" data-d="1" ${i<cur.length-1?'':'disabled'}>↓</button></div>`).join('')};
+  openDlg('Arrange admin menu','<p class="muted" style="margin:0 0 8px">Saved on this device only.</p><div id="navList"></div><button type="button" class="btn s g" id="navReset" style="margin-top:10px">Reset</button>',{ok:'Done'});
+  draw();$('#navList').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const cur=[...document.querySelectorAll('#nav a[data-v]')],a=cur.find(x=>x.dataset.v===b.dataset.n),vis=cur.filter(x=>!x.hidden),i=vis.indexOf(a),t=vis[i+ +b.dataset.d];if(!t)return;+b.dataset.d<0?t.before(a):t.after(a);localStorage.setItem('hcf_nav',JSON.stringify([...document.querySelectorAll('#nav a[data-v]')].map(x=>x.dataset.v)));draw()};
+  $('#navReset').onclick=()=>{localStorage.removeItem('hcf_nav');location.reload()}}
+
 /* ---------- boot ---------- */
 async function reloadAll(){
   try{const d=await api('/api/admin/data');for(const c of COLS)S[c]=new Map((d[c]||[]).map(o=>[o.id,o]));SITE=d.site||{};ME=d.me;if(d.perms){PERMS=d.perms;ROLES=d.roles||{}}
     for(const a of document.querySelectorAll('#nav a[data-v]'))a.hidden=!canView(a.dataset.v);
+    applyNavOrder();
     $('#mode').textContent='Signed in as '+ME.name+' · '+PERMS.label;
     if(mode==='loading'){mode='api';route()}else paint()}
   catch(e){if(mode==='loading')main.innerHTML=`<div class="loading">Could not load data: ${esc(e.message)}. Retrying…</div>`;setTimeout(reloadAll,4000)}}

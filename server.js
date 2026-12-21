@@ -84,11 +84,18 @@ setInterval(() => { for (const s of streams) s.write(': ping\n\n'); }, 25000).un
 const live = s => (s.assigned || []).filter(a => a.st !== 'declined');
 function unitPath(units, id) { const out = []; let u = units.get(id), g = 0; while (u && g++ < 30) { out.unshift(u.name); u = units.get(u.parentId); } return out; }
 function unitColor(units, id) { let u = units.get(id), g = 0; while (u && g++ < 30) { if (u.color) return u.color; u = units.get(u.parentId); } return '#7a4a5a'; }
+const HOME_SECS = ['hero', 'serve', 'ministries', 'visit'], MENU_KEYS = ['home', 'ministries', 'serve', 'team', 'events', 'groups', 'give', 'visit'];
+const idList = (v, ok) => Array.isArray(v) ? [...new Set(v.filter(x => ok.includes(x)))] : [];
+function layoutOf(site) {
+  const o = (v, ok) => { const a = idList(v, ok); return [...a, ...ok.filter(x => !a.includes(x))]; };
+  return { home: o(site.homeOrder, HOME_SECS), homeHidden: idList(site.homeHidden, HOME_SECS.filter(x => x !== 'hero')), menu: o(site.menuOrder, MENU_KEYS), menuHidden: idList(site.menuHidden, MENU_KEYS.filter(x => x !== 'home')) };
+}
 function publicSite() {
   const site = docs.site();
   const units = docs.all('units');
   const map = new Map(units.map(u => [u.id, u]));
   return {
+    layout: layoutOf(site),
     site: { name: site.name, tagline: site.tagline, about: site.about, services: site.services, address: site.address, email: site.email, phone: site.phone },
     giving: giving.publicInfo(),
     events: publicEvents(),

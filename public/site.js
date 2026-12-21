@@ -18,6 +18,8 @@ const refSource = () => {
 const track = type => { try { fetch('/api/public/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, type, ref: refSource() }), keepalive: true }).catch(() => {}); } catch {} };
 
 let ME_DATA = null;
+let LAY = { home: ['hero', 'serve', 'ministries', 'visit'], homeHidden: [], menu: ['home', 'ministries', 'serve', 'team', 'events', 'groups', 'give', 'visit'], menuHidden: [] };
+const arrange = (list, order, hidden) => order.map(k => list.find(x => x[2] === k)).filter(x => x && !hidden.includes(x[2]));
 let SITE = {}, MINS = [], OPS = [], GIV = { mode: 'none' }, EVS = [], GRS = [], HAS_TEAM = false, ME = null;
 const byId = id => MINS.find(m => m.id === id);
 const kids = id => MINS.filter(m => (m.parentId || null) === (id || null)).sort((a, b) => a.name.localeCompare(b.name));
@@ -56,7 +58,8 @@ function tabbar() {
 
 /* ---------- chrome ---------- */
 function chrome() {
-  const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(HAS_TEAM ? [['/team', 'Our team', 'team']] : []), ...(EVS.length ? [['/events', 'Events', 'events']] : []), ...(GRS.length ? [['/groups', 'Groups', 'groups']] : []), ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit'], [ME ? '/account' : '/login', ME ? 'My account' : 'Sign in', ME ? 'account' : 'login']];
+  const all0 = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(HAS_TEAM ? [['/team', 'Our team', 'team']] : []), ...(EVS.length ? [['/events', 'Events', 'events']] : []), ...(GRS.length ? [['/groups', 'Groups', 'groups']] : []), ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit']];
+  const links = [...arrange(all0, LAY.menu, LAY.menuHidden), [ME ? '/account' : '/login', ME ? 'My account' : 'Sign in', ME ? 'account' : 'login']];
   $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/">${LOGO}<span>${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === (GIV.mode !== 'none' ? 'give' : 'serve') ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
   const contact = [SITE.address && esc(SITE.address).replace(/\n/g, ', '), SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`].filter(Boolean);
   $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${HAS_TEAM ? '<a href="/team">Our team</a> · ' : ''}${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a> · <a href="${ME ? '/account' : '/login'}">${ME ? 'My account' : 'Sign in'}</a>${standalone() ? '' : ' · <a href="#" id="getApp">Get the app</a>'}<br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
@@ -123,6 +126,8 @@ function interest(pre) {
 /* ---------- pages ---------- */
 const R = {};
 R.home = () => {
+  const main = document.querySelector('main');
+  for (const k of LAY.home) { const el = main.querySelector(`[data-sec="${k}"]`); if (el) { main.append(el); el.hidden = LAY.homeHidden.includes(k); } }
   $('#hName').textContent = SITE.name; $('#hTag').textContent = SITE.tagline || '';
   $('#times').innerHTML = lines(SITE.services).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join('');
   $('#opsHome').innerHTML = OPS.length ? OPS.slice(0, 6).map(opCard).join('') : '<div class="empty">Every shift is covered right now. Tell us where you would like to help and we will be in touch.</div>';
@@ -251,7 +256,7 @@ async function refreshOps() { try { OPS = await (await fetch('/api/public/opport
   try {
     const [s, o, me] = await Promise.all([fetch('/api/public/site').then(r => r.json()), fetch('/api/public/opportunities').then(r => r.json()), fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}))]);
     ME = me.visitor || null; ME_DATA = me.visitor ? me : null;
-    SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || []; HAS_TEAM = !!s.hasTeam;
+    SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || []; HAS_TEAM = !!s.hasTeam; LAY = s.layout || LAY;
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
     chrome(); tabbar(); R[page]?.();
     // Owners and administrators get a shortcut to the website editor.
