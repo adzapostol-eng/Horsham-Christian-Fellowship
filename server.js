@@ -95,6 +95,7 @@ const brandImg = kind => { const b = docs.get('settings', 'brand') || {}, d = b[
 const SECTION_TEXT = ['welcomeTitle', 'welcomeText', 'wantTitle', 'wantText', 'missionTitle', 'missionText', 'partnerTitle', 'partnerText', 'teamTitle', 'lifeTitle', 'watchTitle', 'watchText', 'watchLink', 'watchSchedule', 'watchShowSchedule'];
 for (let i = 1; i <= 3; i++) SECTION_TEXT.push('value' + i + 'Title', 'value' + i + 'Text', 't' + i + 'Quote', 't' + i + 'Name');
 for (let i = 1; i <= 4; i++) SECTION_TEXT.push('team' + i + 'Name', 'team' + i + 'Role');
+SECTION_TEXT.push('serveTitle', 'serveHelpTitle', 'serveHelpText', 'ministriesTitle', 'ministriesText', 'eventsTitle', 'eventsText', 'giveTitle', 'giveText', 'groupsTitle', 'groupsText', 'pageTeamTitle', 'pageTeamText');
 for (let i = 1; i <= 5; i++) SECTION_TEXT.push('faq' + i + 'Q', 'faq' + i + 'A');
 const HOME_PICS = ['watch', 'mission', 'partner', 'team1', 'team2', 'team3', 'team4', 'life1', 'life2', 'life3', 'life4'];
 const homePic = key => { const d = (docs.get('settings', 'homepic-' + key) || {}).d; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? d : null; };
