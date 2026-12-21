@@ -170,7 +170,11 @@ R.home = () => {
   else if (STAFF) { wl.removeAttribute('href'); wl.textContent = 'Add a live stream link (YouTube or Facebook)'; wl.hidden = false; }
   else wl.hidden = true;
   const emb = streamEmbed(SITE.watchLink), vb = $('#vbox'), HOME_PICS_ON = window.HOME_PICS_ON || [];
-  if (vb && STAFF) { vb.dataset.editWatch = '1'; vb.classList.remove('live'); vb.innerHTML = `<span class="play"></span><span class="vtext">${okLink ? 'Live stream: ' + esc(SITE.watchLink) : 'Click here to set the live stream link (YouTube or Facebook)'}</span>`; }
+  if (vb && STAFF) {
+    vb.dataset.editWatch = '1';
+    if (emb) { vb.classList.add('live'); vb.innerHTML = `<iframe src="${esc(emb)}" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe><button type="button" class="wedit" data-edit-watch="1">Edit watch online</button>`; }
+    else { vb.classList.remove('live'); vb.innerHTML = `<span class="play"></span><span class="vtext">${okLink ? 'Live stream: ' + esc(SITE.watchLink) : 'Click here to set the live stream link (YouTube or Facebook)'}</span>`; }
+  }
   else if (vb && !emb) { const sch = SITE.watchShowSchedule !== 'false' && SITE.watchSchedule ? `<span class="vsch">${esc(SITE.watchSchedule)}</span>` : ''; vb.innerHTML = `<span class="play"></span><span class="vtext">${esc(SITE.watchText || 'Stream our services live or watch past messages')}</span>${sch}`; if (HOME_PICS_ON.includes('watch')) { vb.style.backgroundImage = 'url(/homepic/watch?v=' + Date.now() + ')'; vb.classList.add('has-thumb'); } }
   else if (vb && emb) { vb.classList.add('live'); vb.innerHTML = `<iframe src="${esc(emb)}" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`; }
   for (let i = 1; i <= 4; i++) { $('#team' + i + 'Name').textContent = SITE['team' + i + 'Name'] || 'Team member'; $('#team' + i + 'Role').textContent = SITE['team' + i + 'Role'] || 'Role'; }
