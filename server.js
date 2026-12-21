@@ -98,6 +98,11 @@ function unitContact(u) {
   const email = emailOk(String(u.contactEmail || '').trim()) ? String(u.contactEmail).trim().slice(0, 120) : '', phone = clean(u.contactPhone, 40), name = clean(u.contactName, 80);
   return email || phone ? { name, email, phone } : null;
 }
+// New website accounts become "member", unless the church deleted that status (then the first status that remains).
+function newMemberStatus() {
+  const site = docs.site(), base = ['member', 'regular', 'visitor', 'child', 'inactive'].filter(k => !(site.hiddenStatuses || []).includes(k));
+  return base.includes('member') ? 'member' : base[0] || (site.customStatuses && site.customStatuses[0] && site.customStatuses[0].id) || 'member';
+}
 function publicSite() {
   const site = docs.site();
   const units = docs.all('units');
@@ -175,7 +180,7 @@ async function meApi(req, res, url, vis) {
     // staff link those in People → Website accounts.
     if (!docs.all('members').some(x => (x.email || '').toLowerCase() === email.toLowerCase())) {
       const parts = name.split(/\s+/), first = parts.shift() || name, last = parts.join(' ');
-      const mem = { id: 'm' + crypto.randomBytes(6).toString('hex'), first, last, name, email, phone, address: '', birthday: '', status: 'member', familyId: '', tags: ['website account'], notes: '', joined: new Date().toISOString().slice(0, 10) };
+      const mem = { id: 'm' + crypto.randomBytes(6).toString('hex'), first, last, name, email, phone, address: '', birthday: '', status: newMemberStatus(), familyId: '', tags: ['website account'], notes: '', joined: new Date().toISOString().slice(0, 10) };
       docs.put('members', mem); visitors.link(id, mem.id);
       broadcast([{ col: 'members', id: mem.id, data: mem }], 'web-account');
     }

@@ -170,4 +170,4 @@ Each ministry or sub-ministry has a **Public contact** (name, email, optional ph
 
 ## Member statuses
 
-In **People → Statuses** (owner and administrators) you can rename the built-in statuses (Member, Regular attender, Visitor, Child, Inactive) and add your own, such as "Youth" or "Moved away". A status that people still have can't be deleted. Built-in ones can be renamed but not removed, because the site uses them (for example, Inactive people are hidden by default).
+In **People → Statuses** (owner and administrators) you can rename, add and delete statuses, including the built-in ones (Member, Regular attender, Visitor, Child, Inactive). You can only delete a status nobody has, so use **Move to Member** first. At least one status must remain, and deleted built-in ones can be restored. New people and welcome-desk additions start as Member (or the first remaining status).

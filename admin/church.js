@@ -6,22 +6,25 @@ const { $, esc, uid, iso, parse, addDays, today, fmtDay, fmtTime, S, put, del, a
 
 const STATUS_BASE = { member: 'Member', regular: 'Regular attender', visitor: 'Visitor', child: 'Child', inactive: 'Inactive' };
 // Statuses are editable: built-in ones can be renamed, new ones can be added (saved with the website settings).
-const stMap = () => { const S0 = A.getSite(), m = { ...STATUS_BASE }; for (const [k, v] of Object.entries(S0.statusLabels || {})) if (k in m && v) m[k] = v; for (const c of S0.customStatuses || []) m[c.id] = c.label; return m; };
+const stMap = () => { const S0 = A.getSite(), m = { ...STATUS_BASE }; for (const h of S0.hiddenStatuses || []) delete m[h]; for (const [k, v] of Object.entries(S0.statusLabels || {})) if (k in m && v) m[k] = v; for (const c of S0.customStatuses || []) m[c.id] = c.label; return m; };
+const defaultStatus = () => { const m = stMap(); return 'member' in m ? 'member' : Object.keys(m)[0] || 'member'; };
 const STATUS = new Proxy({}, { get: (_, k) => stMap()[k], ownKeys: () => Reflect.ownKeys(stMap()), has: (_, k) => k in stMap(), getOwnPropertyDescriptor: (_, k) => (k in stMap() ? { enumerable: true, configurable: true, value: stMap()[k] } : undefined) });
 function manageStatuses() {
+  const used = k => people().filter(m => m.status === k).length;
   const draw = () => {
-    const S0 = A.getSite(), custom = S0.customStatuses || [], used = k => people().filter(m => m.status === k).length;
-    const row = (k, label, isCustom) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input data-st="${esc(k)}" maxlength="30" value="${esc(label)}" style="flex:1"><span class="muted" style="width:70px;font-size:13px">${used(k)} ${used(k) === 1 ? 'person' : 'people'}</span>${k !== 'member' && used(k) ? `<button type="button" class="btn s" data-tomem="${esc(k)}">Move to Member</button>` : ''}${isCustom ? `<button type="button" class="btn s d" data-delst="${esc(k)}" ${used(k) ? 'disabled title="Move these people to another status first"' : ''}>Delete</button>` : '<span style="width:64px"></span>'}</div>`;
-    return Object.entries(STATUS_BASE).map(([k]) => row(k, stMap()[k], false)).join('') + custom.map(c => row(c.id, c.label, true)).join('') + `<div style="display:flex;gap:8px;margin-top:12px"><input id="stNew" maxlength="30" placeholder="New status, e.g. Youth, Leader, Moved away" style="flex:1"><button type="button" class="btn s" id="stAdd">Add</button></div>`;
+    const S0 = A.getSite(), cur = stMap(), keys = Object.keys(cur), gone = (S0.hiddenStatuses || []).filter(k => STATUS_BASE[k]), dflt = defaultStatus();
+    const row = k => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><input data-st="${esc(k)}" maxlength="30" value="${esc(cur[k])}" style="flex:1;min-width:140px"><span class="muted" style="font-size:13px;min-width:64px">${used(k)} ${used(k) === 1 ? 'person' : 'people'}</span>${k !== dflt && used(k) ? `<button type="button" class="btn s" data-tomem="${esc(k)}">Move to ${esc(cur[dflt])}</button>` : ''}<button type="button" class="btn s d" data-delst="${esc(k)}" ${used(k) || keys.length < 2 ? `disabled title="${keys.length < 2 ? 'Keep at least one status' : 'Move these people to another status first'}"` : ''}>Delete</button></div>`;
+    return keys.map(row).join('') + `<div style="display:flex;gap:8px;margin-top:12px"><input id="stNew" maxlength="30" placeholder="New status, e.g. Youth, Leader, Moved away" style="flex:1"><button type="button" class="btn s" id="stAdd">Add</button></div>` + (gone.length ? `<p class="muted" style="margin:14px 0 6px;font-size:13px">Deleted built-in statuses</p>${gone.map(k => `<button type="button" class="btn s g" data-restore="${esc(k)}" style="margin:0 6px 6px 0">Restore ${esc(STATUS_BASE[k])}</button>`).join('')}` : '');
   };
   const save = () => { const S0 = A.getSite(), labels = {}, custom = (S0.customStatuses || []).map(c => ({ ...c })); for (const i of document.querySelectorAll('[data-st]')) { const k = i.dataset.st, v = i.value.trim(); if (!v) continue; const c = custom.find(x => x.id === k); if (c) c.label = v; else if (STATUS_BASE[k] && v !== STATUS_BASE[k]) labels[k] = v; } A.setSite({ ...S0, statusLabels: labels, customStatuses: custom }); };
-  openDlg('Member statuses', '<p class="muted" style="margin:0 0 12px">Rename a status or add your own. The five built-in ones can be renamed but not removed.</p><div id="stBox">' + draw() + '</div>', { ok: 'Save', onOk: () => { save(); toast('Statuses saved.'); const sel = document.getElementById('mSt'); if (sel) { const cur = sel.value; sel.innerHTML = '<option value="">All active</option>' + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''); sel.value = cur; } A.paint(); } });
+  openDlg('Member statuses', '<p class="muted" style="margin:0 0 12px">Rename, add or delete statuses. You can only delete a status nobody has, and at least one must remain.</p><div id="stBox">' + draw() + '</div>', { ok: 'Save', onOk: () => { save(); toast('Statuses saved.'); const sel = document.getElementById('mSt'); if (sel) { const cur = sel.value; sel.innerHTML = '<option value="">All active</option>' + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''); sel.value = cur; } A.paint(); } });
   const box = document.getElementById('stBox');
   box.onclick = e => {
-    const S0 = A.getSite();
     if (e.target.id === 'stAdd') { const v = document.getElementById('stNew').value.trim(); if (!v) return; if (Object.values(stMap()).some(x => x.toLowerCase() === v.toLowerCase())) { toast('That status already exists.'); return; } save(); A.setSite({ ...A.getSite(), customStatuses: [...(A.getSite().customStatuses || []), { id: 's' + Math.random().toString(36).slice(2, 8), label: v }] }); box.innerHTML = draw(); return; }
-    const tm = e.target.closest('[data-tomem]'); if (tm) { const list = people().filter(m => m.status === tm.dataset.tomem); if (!confirm(`Change ${list.length} ${list.length === 1 ? 'person' : 'people'} to Member?`)) return; save(); list.forEach(m => put('members', { ...m, status: 'member' })); box.innerHTML = draw(); toast('Moved to Member.'); return; }
-    const d = e.target.closest('[data-delst]'); if (d) { save(); A.setSite({ ...A.getSite(), customStatuses: (A.getSite().customStatuses || []).filter(c => c.id !== d.dataset.delst) }); box.innerHTML = draw(); }
+    const tm = e.target.closest('[data-tomem]'); if (tm) { const list = people().filter(m => m.status === tm.dataset.tomem), to = defaultStatus(); if (!confirm(`Change ${list.length} ${list.length === 1 ? 'person' : 'people'} to ${stMap()[to]}?`)) return; save(); list.forEach(m => put('members', { ...m, status: to })); box.innerHTML = draw(); toast('Moved.'); return; }
+    const d = e.target.closest('[data-delst]');
+    if (d) { const k = d.dataset.delst; save(); const S0 = A.getSite(); A.setSite(STATUS_BASE[k] ? { ...S0, hiddenStatuses: [...new Set([...(S0.hiddenStatuses || []), k])] } : { ...S0, customStatuses: (S0.customStatuses || []).filter(c => c.id !== k) }); box.innerHTML = draw(); return; }
+    const r = e.target.closest('[data-restore]'); if (r) { save(); const S0 = A.getSite(); A.setSite({ ...S0, hiddenStatuses: (S0.hiddenStatuses || []).filter(x => x !== r.dataset.restore) }); box.innerHTML = draw(); }
   };
 }
 const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
@@ -52,7 +55,7 @@ const MB = { q: '', status: '', tag: '', tab: 'people' };
 function matchQ(m, q) { q = lc(q); return !q || lc(m.name).includes(q) || lc(m.email).includes(q) || lc(m.phone).includes(q) || lc(householdName(m.familyId)).includes(q); }
 function householdOpts(sel) { return `<option value="">No household</option>${[...S.families.values()].sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.id)}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__new">New household…</option>`; }
 function openMember(id, preset = {}) {
-  const isNew = !id; let m = isNew ? { id: uid('m'), first: '', last: '', email: '', phone: '', address: '', birthday: '', status: 'member', familyId: '', tags: [], notes: '', joined: today(), ...preset } : S.members.get(id);
+  const isNew = !id; let m = isNew ? { id: uid('m'), first: '', last: '', email: '', phone: '', address: '', birthday: '', status: defaultStatus(), familyId: '', tags: [], notes: '', joined: today(), ...preset } : S.members.get(id);
   if (!m) return;
   let teamPhoto = m.teamPhoto || '', more = false;
   if (preset.team) m = { ...m, onTeam: true, teamOrder: m.teamOrder || [...S.members.values()].filter(x => x.onTeam).length + 1 };
@@ -302,7 +305,7 @@ V.attendance = {
     $('#atEdit').onclick = () => openDlg('Services and meetings', `<label>One per line<textarea name="s" rows="5">${esc(services().join('\n'))}</textarea></label>`, { ok: 'Save', onOk: fd => { A.setSite({ ...A.getSite(), attServices: fd.get('s').trim() }); } });
     $('#atForm').onsubmit = e => { e.preventDefault(); const i = $('#atCode'); atScan(i.value); i.value = ''; i.focus(); };
     $('#atCam').onclick = startAtCam;
-    $('#atVisitor').onclick = () => openMember(null, { status: 'member', after: id => { const d = attDoc(AT.date, AT.service); put('attendance', { ...d, present: [...new Set([...d.present, id])] }); } });
+    $('#atVisitor').onclick = () => openMember(null, { status: defaultStatus(), after: id => { const d = attDoc(AT.date, AT.service); put('attendance', { ...d, present: [...new Set([...d.present, id])] }); } });
     $('#atExp').onclick = () => { const rows = [...S.attendance.values()].sort((a, b) => a.date.localeCompare(b.date)).flatMap(a => a.present.map(id => { const m = S.members.get(id); return [a.date, a.service, m ? nameOf(m) : '(removed)', m ? STATUS[m.status] : '']; })); download('attendance.csv', csv([['Date', 'Service', 'Person', 'Status']].concat(rows))); };
     $('#atQ').oninput = e => { AT.q = e.target.value; paint(); };
     $('#body').onclick = e => { const b = e.target.closest('[data-here]'); if (b) togglePresent(b.dataset.here); };
@@ -333,7 +336,7 @@ function openGroup(id) {
     const ok = e.target.closest('[data-ok]'), no = e.target.closest('[data-no]'), cur = S.groups.get(g.id); if (!cur) return;
     const rid = (ok || no)?.dataset.ok || (ok || no)?.dataset.no; const r = (cur.requests || []).find(x => x.id === rid); if (!r) return;
     let next = { ...cur, requests: cur.requests.filter(x => x.id !== rid) };
-    if (ok) { let m = people().find(x => r.email && lc(x.email) === lc(r.email)); if (!m) { const [first, ...rest] = r.name.split(' '); m = { id: uid('m'), first, last: rest.join(' '), name: r.name, email: r.email, phone: r.phone || '', address: '', birthday: '', status: 'member', familyId: '', tags: [], notes: 'Asked to join ' + cur.name, joined: today() }; put('members', m); } next.memberIds = [...new Set([...(cur.memberIds || []), m.id])]; sel.add(m.id); cnt(); $('#gList').innerHTML = memberPicks(sel, $('#gQ').value); }
+    if (ok) { let m = people().find(x => r.email && lc(x.email) === lc(r.email)); if (!m) { const [first, ...rest] = r.name.split(' '); m = { id: uid('m'), first, last: rest.join(' '), name: r.name, email: r.email, phone: r.phone || '', address: '', birthday: '', status: defaultStatus(), familyId: '', tags: [], notes: 'Asked to join ' + cur.name, joined: today() }; put('members', m); } next.memberIds = [...new Set([...(cur.memberIds || []), m.id])]; sel.add(m.id); cnt(); $('#gList').innerHTML = memberPicks(sel, $('#gQ').value); }
     put('groups', next); e.target.closest('.ciRow').remove();
   };
   const d = $('#gDel'); if (d) d.onclick = () => { closeDlg(); undoable('Group deleted.', () => del('groups', g.id)); };
