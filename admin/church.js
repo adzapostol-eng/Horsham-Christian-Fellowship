@@ -199,7 +199,7 @@ V.website = {
       const box = $('#brandBox'); if (!box) return;
       const blk = (k, title, hint, prev) => `<div style="margin-bottom:16px"><div style="font-weight:600;margin-bottom:6px">${title} <span class="muted" style="font-weight:500">${hint}</span></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${b[k] ? `<img src="${esc(b[k])}" alt="" style="${prev};background:#f3eee9;border-radius:10px;object-fit:contain">` : '<span class="muted">None yet</span>'}<label class="btn s" style="cursor:pointer;margin:0">${b[k] ? 'Replace' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" data-up="${k}" hidden></label>${b[k] ? `<button type="button" class="btn s g" data-rm="${k}">Remove</button>` : ''}</div></div>`;
       box.innerHTML = blk('logo', 'Logo', 'square or wide, transparent PNG is best', 'height:64px;max-width:200px') + blk('banner', 'Banner', 'a wide photo, about 1600 × 600', 'height:80px;max-width:100%');
-      const save = nb => { b = { ...b, ...nb }; A.queueOp('settings', 'brand', { id: 'brand', logo: b.logo || '', banner: b.banner || '', v: Date.now() }); brandUI(b); toast('Saved.'); setTimeout(() => $('#wsReload') && $('#wsReload').click(), 700); };
+      const save = nb => { b = { ...b, ...nb }; A.queueOp('settings', 'brand', { id: 'brand', logo: b.logo || '', banner: b.banner || '', icon192: b.icon192 || '', icon512: b.icon512 || '', v: Date.now() }); brandUI(b); toast('Saved.'); setTimeout(() => window.refreshBrand && window.refreshBrand(), 600); setTimeout(() => $('#wsReload') && $('#wsReload').click(), 700); };
       box.onchange = e => {
         const inp = e.target.closest('[data-up]'); if (!inp || !inp.files[0]) return;
         const kind = inp.dataset.up, fr = new FileReader();
@@ -214,13 +214,15 @@ V.website = {
             if (kind === 'logo' && out.length > 300000) out = c.toDataURL('image/webp', 0.9);
             for (let q = 0.7; out.length > 450000 && q > 0.3; q -= 0.1) out = c.toDataURL('image/jpeg', q);
             if (out.length > 550000) return toast('That picture is too large. Try a smaller one.');
-            save({ [kind]: out });
+            const ic = {};
+            if (kind === 'logo') for (const n of [192, 512]) { const k = document.createElement('canvas'); k.width = k.height = n; const x = k.getContext('2d'); x.fillStyle = '#3d0f22'; x.fillRect(0, 0, n, n); const f = Math.min(n * 0.62 / im.naturalWidth, n * 0.62 / im.naturalHeight), dw = im.naturalWidth * f, dh = im.naturalHeight * f; x.drawImage(im, (n - dw) / 2, (n - dh) / 2, dw, dh); ic['icon' + n] = k.toDataURL('image/png'); }
+            save({ [kind]: out, ...ic });
           };
           im.src = fr.result;
         };
         fr.readAsDataURL(inp.files[0]);
       };
-      box.onclick = e => { const r = e.target.closest('[data-rm]'); if (r) save({ [r.dataset.rm]: '' }); };
+      box.onclick = e => { const r = e.target.closest('[data-rm]'); if (r) save(r.dataset.rm === 'logo' ? { logo: '', icon192: '', icon512: '' } : { banner: '' }); };
     };
     brandUI();
     const HN = { hero: 'Welcome banner', serve: 'Serve this week', ministries: 'Find your people (ministries)', visit: 'Plan your visit' }, MN = { home: 'Home', ministries: 'Ministries', serve: 'Serve', team: 'Our team', events: 'Events', groups: 'Groups', give: 'Give', visit: 'Plan a visit' };

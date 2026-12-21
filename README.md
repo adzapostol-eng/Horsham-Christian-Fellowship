@@ -179,3 +179,4 @@ In **People → Statuses** (owner and administrators) you can rename, add and de
 - **Logo:** website header and footer, admin menu, staff sign-in, check-in pages and the browser tab icon.
 - **Banner:** behind the home page welcome section and every page heading.
 - The home-screen app icon is separate; replace the files in `public/icon-*.png` (or run `scripts/make-icons.js`) to change it.
+- The logo also goes on QR badges and the app icon: uploading a logo creates matching home-screen icons automatically (the church's colour on the background).

@@ -485,7 +485,7 @@ async function api(req, res, url) {
     }
     return send(res, 404, { error: 'Not found' });
   }
-  if (p === '/api/admin/brand' && m === 'GET') { if (!roles.can(me.role, 'settings')) return send(res, 403, { error: 'Your role does not allow this.' }); const b = docs.get('settings', 'brand') || {}; return send(res, 200, { logo: brandImg('logo') ? b.logo : '', banner: brandImg('banner') ? b.banner : '' }); }
+  if (p === '/api/admin/brand' && m === 'GET') { if (!roles.can(me.role, 'settings')) return send(res, 403, { error: 'Your role does not allow this.' }); const b = docs.get('settings', 'brand') || {}; return send(res, 200, { logo: brandImg('logo') ? b.logo : '', banner: brandImg('banner') ? b.banner : '', icon192: brandImg('icon192') ? b.icon192 : '', icon512: brandImg('icon512') ? b.icon512 : '' }); }
   if (p === '/api/admin/users' && m === 'GET') return send(res, 200, { users: users.list(), me, roles: Object.fromEntries(Object.entries(roles.ROLES).map(([k, v]) => [k, { label: v.label, desc: v.desc }])) });
   if (p === '/api/admin/users' && m === 'POST') {
     const b = await readJson(req, 1e4);
@@ -532,7 +532,8 @@ async function api(req, res, url) {
 function manifest(admin) {
   const name = docs.site().name || 'Church';
   const short = (n => n.length <= 14 ? n : n.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 5))(name);
-  const icons = [{ src: '/assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/assets/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }];
+  const own = brandImg('icon192') && brandImg('icon512'), v = encodeURIComponent((docs.get('settings', 'brand') || {}).v || '');
+  const icons = own ? [{ src: '/brand/icon-192.png?v=' + v, sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/brand/icon-512.png?v=' + v, sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/brand/icon-512.png?v=' + v, sizes: '512x512', type: 'image/png', purpose: 'maskable' }] : [{ src: '/assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/assets/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }];
   return admin
     ? { id: '/admin', name: name + ' admin', short_name: short + ' admin', description: 'Church admin: schedule, people, attendance and check-in.', start_url: '/admin', scope: '/admin', display: 'standalone', orientation: 'any', background_color: '#3d0f22', theme_color: '#3d0f22', icons }
     : { id: '/', name, short_name: short, description: 'Serve, give, join events and groups, and sign in to your account.', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#3d0f22', theme_color: '#3d0f22', icons,
@@ -546,6 +547,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     if (url.pathname === '/healthz') return send(res, 200, 'ok');
     if (url.pathname === '/brand/logo' && req.method === 'GET') return sendBrand(req, res, 'logo');
+    if (url.pathname === '/brand/icon-192.png' && req.method === 'GET') return sendBrand(req, res, 'icon192');
+    if (url.pathname === '/brand/icon-512.png' && req.method === 'GET') return sendBrand(req, res, 'icon512');
     if (url.pathname === '/brand/banner' && req.method === 'GET') return sendBrand(req, res, 'banner');
     if (url.pathname === '/sw.js') return fs.readFile(path.join(ROOT, 'public/sw.js'), (e, buf) => { if (e) return send(res, 404, 'Not found'); res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }); res.end(buf); });
     if (url.pathname === '/manifest.webmanifest' || url.pathname === '/admin.webmanifest') return send(res, 200, JSON.stringify(manifest(url.pathname.startsWith('/admin'))), { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
