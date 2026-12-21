@@ -155,7 +155,7 @@ R.team = async () => {
     const list = await (await fetch('/api/public/team')).json();
     const ini = n => String(n).split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
     let staff = false;
-    try { const me = await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json(); staff = !!(me.user && ['admin', 'pastor'].includes(me.user.role)); } catch {}
+    try { const me = await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json(); staff = !!(me.user && ['owner', 'admin', 'pastor'].includes(me.user.role)); } catch {}
     const addTile = staff ? '<a class="tm tmadd" href="/admin?addteam=1#team"><span class="tmav" aria-hidden="true" style="background:transparent;color:inherit;border:2px dashed currentColor">+</span><h3>Add more</h3><p class="meta" style="margin:0;text-align:center">Only you can see this because you are signed in as staff.</p></a>' : '';
     box.innerHTML = list.length || staff ? `<div class="teamgrid">${list.map(m => `<article class="tm">${m.photo ? `<img src="${esc(m.photo)}" alt="Photo of ${esc(m.name)}" width="120" height="120">` : `<span class="tmav" aria-hidden="true">${esc(ini(m.name))}</span>`}<h3>${esc(m.name)}</h3>${m.title ? `<p class="meta" style="margin:0 0 8px">${esc(m.title)}</p>` : ''}${m.bio ? `<p style="white-space:pre-wrap;margin:0">${esc(m.bio)}</p>` : ''}</article>`).join('')}${addTile}</div>` : '<div class="empty">Our team will be introduced here soon.</div>';
   } catch { box.innerHTML = '<div class="empty">We could not load this page. Please refresh.</div>'; }

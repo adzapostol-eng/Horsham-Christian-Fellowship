@@ -239,7 +239,7 @@ async function api(req, res, url) {
     const b = await readJson(req, 1e4);
     const name = clean(b.name, 80), email = clean(b.email, 120);
     if (!name || !emailOk(email) || String(b.password || '').length < 8) return send(res, 400, { error: 'Give your name, a valid email and a password of at least 8 characters.' });
-    const id = users.create(name, email, String(b.password));
+    const id = users.create(name, email, String(b.password), 'owner');
     const t = sessions.create(id);
     return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, t, 30 * 86400) });
   }
@@ -353,7 +353,8 @@ async function api(req, res, url) {
   if (p === '/api/admin/users' && m === 'GET') return send(res, 200, { users: users.list(), me, roles: Object.fromEntries(Object.entries(roles.ROLES).map(([k, v]) => [k, { label: v.label, desc: v.desc }])) });
   if (p === '/api/admin/users' && m === 'POST') {
     const b = await readJson(req, 1e4);
-    const name = clean(b.name, 80), email = clean(b.email, 120), role = roles.valid(b.role) ? b.role : 'coordinator';
+    const name = clean(b.name, 80), email = clean(b.email, 120), role = roles.valid(b.role) && b.role !== 'owner' ? b.role : 'coordinator';
+    if (role === 'admin' && me.role !== 'owner') return send(res, 403, { error: 'Only the owner can add administrators.' });
     if (!name || !emailOk(email) || String(b.password || '').length < 8) return send(res, 400, { error: 'Give a name, a valid email and a temporary password of at least 8 characters.' });
     try { users.create(name, email, String(b.password), role); } catch { return send(res, 409, { error: 'Someone already uses that email.' }); }
     return send(res, 200, { ok: true });
@@ -365,7 +366,9 @@ async function api(req, res, url) {
     if (id === me.id) return send(res, 400, { error: 'You cannot change your own role. Ask another administrator.' });
     const target = users.byId(id);
     if (!target) return send(res, 404, { error: 'Person not found.' });
-    if (target.role === 'admin' && b.role !== 'admin' && users.admins() <= 1) return send(res, 400, { error: 'There must be at least one administrator.' });
+    if (target.role === 'owner') return send(res, 403, { error: 'The owner cannot be changed. Hand over ownership to someone else first.' });
+    if ((target.role === 'admin' || b.role === 'admin' || b.role === 'owner') && me.role !== 'owner') return send(res, 403, { error: 'Only the owner can do that.' });
+    if (b.role === 'owner') users.setRole(me.id, 'admin'); // handing over ownership: the previous owner stays an administrator
     users.setRole(id, b.role);
     sessions.endForUser(id, ''); // they sign in again and get the new access
     return send(res, 200, { ok: true });
@@ -374,7 +377,8 @@ async function api(req, res, url) {
   if (del && m === 'DELETE') {
     if (Number(del[1]) === me.id) return send(res, 400, { error: 'You cannot remove yourself.' });
     const target = users.byId(Number(del[1]));
-    if (target?.role === 'admin' && users.admins() <= 1) return send(res, 400, { error: 'There must be at least one administrator.' });
+    if (target?.role === 'owner') return send(res, 403, { error: 'The owner cannot be removed. Hand over ownership first.' });
+    if (target?.role === 'admin' && me.role !== 'owner') return send(res, 403, { error: 'Only the owner can remove an administrator.' });
     users.remove(Number(del[1]));
     return send(res, 200, { ok: true });
   }

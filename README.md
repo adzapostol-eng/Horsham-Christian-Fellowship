@@ -96,13 +96,14 @@ Under **Settings → Team accounts** an administrator adds people and gives each
 
 | Role | Can do |
 | --- | --- |
-| Administrator | Everything, including team accounts, website details and data |
+| Owner | Full control. The first account created is the owner. Only the owner can add or remove administrators or hand over ownership. There is always exactly one |
+| Administrator | Everything else, including team accounts for non-admin roles, website details and data |
 | Pastor / staff | Scheduling, people, groups, events, messages, giving, analytics and website details |
 | Volunteer coordinator | Ministries, volunteers, shifts and volunteer check-in |
 | Treasurer | Giving records and analytics only |
 | Welcome desk | Attendance and check-in; can add visitors; cannot edit people or see giving |
 
-The first account created is an administrator, and so are accounts from before roles existed. You cannot change your own role, and the last administrator cannot be demoted or removed. Changing someone's role signs them out so the new access applies.
+The first account created is the owner. On a site that existed before this role, the earliest administrator becomes the owner automatically. The owner cannot be changed or removed; to give up ownership, the owner picks "Make owner (hand over)" next to someone else, and becomes an administrator. Changing someone's role signs them out so the new access applies.
 
 ## Check-in and check-out
 
