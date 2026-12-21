@@ -10,6 +10,13 @@ const fmtTime = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const LOGO = '<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#ff7a5c"/><path d="M17 5v6M14 8h6" stroke="#3d0f22" stroke-width="2.4" stroke-linecap="round"/><path d="M9 28V18l8-6 8 6v10z" fill="#fff"/><path d="M15 28v-5a2 2 0 0 1 4 0v5z" fill="#3d0f22"/></svg>';
 
+// Anonymous, cookie-free visit counting (see README). Ignored automatically when the visitor sends Do Not Track.
+const refSource = () => {
+  const u = new URLSearchParams(location.search).get('utm_source'); if (u) return u.slice(0, 40);
+  try { const h = new URL(document.referrer).hostname.replace(/^www\./, ''); return h === location.hostname.replace(/^www\./, '') ? 'internal' : h; } catch { return ''; }
+};
+const track = type => { try { fetch('/api/public/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, type, ref: refSource() }), keepalive: true }).catch(() => {}); } catch {} };
+
 let SITE = {}, MINS = [], OPS = [];
 const byId = id => MINS.find(m => m.id === id);
 const kids = id => MINS.filter(m => (m.parentId || null) === (id || null)).sort((a, b) => a.name.localeCompare(b.name));
@@ -22,7 +29,7 @@ function chrome() {
   const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ['/#visit', 'Plan a visit', 'visit']];
   $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/">${LOGO}<span>${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === 'serve' ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
   const contact = [SITE.address && esc(SITE.address).replace(/\n/g, ', '), SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`].filter(Boolean);
-  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · <a href="/#visit">Plan a visit</a><br><a href="/admin">Staff sign in</a></div></div>`;
+  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · <a href="/#visit">Plan a visit</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
 }
 
 /* ---------- shared pieces ---------- */
@@ -49,6 +56,7 @@ const personFields = `<div class="two"><label>Your name<input name="name" id="d-
  <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>`;
 function signup(id) {
   const o = OPS.find(x => x.id === id); if (!o) return;
+  track('signup_open');
   dlg.innerHTML = `<form><div class="dh"><h2 style="font-size:28px">Sign up to serve</h2><button type="button" class="x" data-x aria-label="Close">✕</button></div>
    <div class="summary"><b>${esc(o.role)}</b> · ${esc(o.ministry.join(' › '))}<small>${esc(o.title)} — ${esc(fmtDay(o.date))}, ${esc(fmtTime(o.start))}${o.end ? '–' + esc(fmtTime(o.end)) : ''}</small>${o.notes ? `<small>${esc(o.notes)}</small>` : ''}</div>
    ${personFields}<p class="msg bad" role="alert"></p><button type="submit" class="btn">Count me in</button><p class="note">A ministry leader will confirm with you by email. We only use your details to organise serving.</p></form>`;
@@ -65,6 +73,7 @@ function signup(id) {
   dlg.showModal();
 }
 function interest(pre) {
+  track('interest_open');
   const tree = (id, d) => kids(id).map(m => `<label style="padding-left:${d * 22}px"><input type="checkbox" name="u" value="${esc(m.id)}" ${pre.includes(m.id) ? 'checked' : ''}><span class="dot" style="--c:${esc(m.color)}"></span>${esc(m.name)}</label>${tree(m.id, d + 1)}`).join('');
   dlg.innerHTML = `<form><div class="dh"><h2 style="font-size:28px">Find your place</h2><button type="button" class="x" data-x aria-label="Close">✕</button></div>
    <p class="note" style="font-size:16px">Tell us where you'd like to help and a leader will reach out. No experience needed.</p>
@@ -121,6 +130,7 @@ async function refreshOps() { try { OPS = await (await fetch('/api/public/opport
     SITE = s.site; MINS = s.ministries; OPS = o;
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
     chrome(); R[page]?.();
+    if (page !== 'notfound') track();
   } catch { const m = $('main'); if (m) m.insertAdjacentHTML('afterbegin', '<div class="wrap"><div class="empty" style="margin:24px 0">We could not load this page. Please refresh to try again.</div></div>'); }
 })();
 }

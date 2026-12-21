@@ -54,6 +54,16 @@ Then put a reverse proxy with HTTPS in front of it, such as Caddy: `yourchurch.o
 | `TRUST_PROXY` | off | Set to `1` behind a reverse proxy so rate limits see real visitor IPs |
 | `COOKIE_SECURE` | auto | Set to `1` to always mark the login cookie Secure (HTTPS only) |
 
+## Analytics
+
+The admin has an **Analytics** page with two tabs and a date range (7 days to 12 months):
+
+- **Serving:** fill rate on past shifts, open spots in the next 4 weeks, coverage by week (confirmed, pending, open), fill rate by ministry and sub-ministry, shifts that need attention, roles that are hardest to fill, most active volunteers, volunteers who haven't served in 60 days, and sign-ups that came from the website.
+- **Website:** visitors, page views, Serve-page visitors, sign-ups and the share of Serve visitors who signed up. It also shows visitors per day, a sign-up funnel, top pages, where visitors came from, and devices.
+- **Exports:** CSV downloads of all shifts and all volunteers.
+
+Website counting is first-party and anonymous. It sets no cookies, stores no IP addresses and sends nothing to other companies. A visitor is a hash that changes every day, so nobody can be followed across days. Visitors who send Do Not Track or Global Privacy Control, and obvious bots, are not counted. Visit records older than 13 months are deleted automatically. To see where a link's visitors come from, add `?utm_source=newsletter` to it.
+
 ## Security notes
 
 - Passwords are hashed with scrypt. Sessions are HttpOnly, SameSite cookies that last 30 days.
@@ -66,6 +76,7 @@ Then put a reverse proxy with HTTPS in front of it, such as Caddy: `yourchurch.o
 ```
 server.js          routes, public API, admin API, live updates (Server-Sent Events)
 lib/db.js          SQLite storage, users, sessions
+lib/analytics.js   anonymous visit counting and the analytics reports
 public/            public church website (HTML, CSS, JS)
 admin/             admin app, login page, sample data generator
 scripts/seed.js    loads the sample church from the command line

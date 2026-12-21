@@ -4,6 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { docs, users, sessions } = require('./lib/db');
+const analytics = require('./lib/analytics');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
@@ -60,7 +61,8 @@ function limited(key, max, win) {
   a.push(now); hits.set(key, a);
   return a.length > max;
 }
-setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 36e5)) hits.delete(k); sessions.sweep(); }, 6e5).unref();
+setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 36e5)) hits.delete(k); sessions.sweep(); analytics.prune(); }, 6e5).unref();
+const trk = (req, o) => analytics.track({ ip: ip(req), ua: req.headers['user-agent'] || '', dnt: req.headers.dnt === '1' || req.headers['sec-gpc'] === '1', ...o });
 
 /* ---------- live updates for signed-in admins (Server-Sent Events) ---------- */
 const streams = new Set();
@@ -109,6 +111,11 @@ async function api(req, res, url) {
   // Public
   if (p === '/api/public/site' && m === 'GET') return send(res, 200, publicSite());
   if (p === '/api/public/opportunities' && m === 'GET') return send(res, 200, publicOpportunities());
+  if (p === '/api/public/hit' && m === 'POST') {
+    const b = await readJson(req, 2000);
+    if (!limited('hit:' + ip(req), 200, 6e5)) trk(req, { path: b.path, ref: b.ref, type: b.type });
+    return send(res, 204, '');
+  }
   if (p === '/api/public/signup' && m === 'POST') {
     if (limited('pub:' + ip(req), 15, 6e5)) return send(res, 429, { error: 'Too many sign-ups from here. Please try again later.' });
     const b = await readJson(req, 2e4);
@@ -135,6 +142,7 @@ async function api(req, res, url) {
       return { done, skipped, ops };
     });
     if (result.ops.length) broadcast(result.ops, 'web');
+    if (result.done.length) trk(req, { type: 'signup' });
     return send(res, 200, { ok: true, done: result.done, skipped: result.skipped });
   }
   if (p === '/api/public/interest' && m === 'POST') {
@@ -153,6 +161,7 @@ async function api(req, res, url) {
       return person;
     });
     broadcast([{ col: 'people', id: person.id, data: person }], 'web');
+    trk(req, { type: 'interest' });
     return send(res, 200, { ok: true });
   }
 
@@ -187,6 +196,10 @@ async function api(req, res, url) {
 
   if (p === '/api/admin/data' && m === 'GET') {
     return send(res, 200, { units: docs.all('units'), people: docs.all('people'), slots: docs.all('slots'), site: docs.site(), me });
+  }
+  if (p === '/api/admin/analytics' && m === 'GET') {
+    const days = Math.min(365, Math.max(7, parseInt(url.searchParams.get('days'), 10) || 30));
+    return send(res, 200, { serving: analytics.serving(days), web: analytics.web(days) });
   }
   if (p === '/api/admin/events' && m === 'GET') {
     res.writeHead(200, { ...SECURITY, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
