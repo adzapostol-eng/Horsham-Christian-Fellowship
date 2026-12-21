@@ -180,3 +180,7 @@ In **People → Statuses** (owner and administrators) you can rename, add and de
 - **Banner:** behind the home page welcome section and every page heading.
 - The home-screen app icon is separate; replace the files in `public/icon-*.png` (or run `scripts/make-icons.js`) to change it.
 - The logo also goes on QR badges and the app icon: uploading a logo creates matching home-screen icons automatically (the church's colour on the background).
+
+## Deleting on the Ministries page
+
+Select a ministry, sub-ministry or group on the **Ministries** page and press **Delete** in its header. Its sub-ministries and groups move up a level, its shifts move with it, and members stay in the directory. You can undo for a few seconds.
