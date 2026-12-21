@@ -390,6 +390,9 @@ V.groups = {
 /* ================= EVENTS ================= */
 const EV = { when: 'upcoming' };
 const regN = e => (e.regs || []).reduce((n, r) => n + (+r.n || 1), 0);
+// Sign-up can't be used with a repeating event: greys out the box while a repeat is chosen.
+function syncEventReg() { const r = document.querySelector('dialog #ev-rep'), c = document.querySelector('dialog input[name=reg]'), n = document.getElementById('regNote'); if (!r || !c) return; const rep = !!r.value; c.disabled = rep; if (rep) c.checked = false; if (n) n.textContent = rep ? '(not available for repeating events)' : ''; }
+document.addEventListener('change', e => { if (e.target && e.target.id === 'ev-rep') syncEventReg(); });
 function openEvent(id) {
   const isNew = !id, e0 = isNew ? { id: uid('e'), title: '', date: today(), start: '10:00', end: '', location: '', description: '', capacity: 0, public: true, reg: true, regs: [] } : S.events.get(id);
   if (!e0) return;
@@ -404,7 +407,7 @@ function openEvent(id) {
    <label>Details<textarea name="description" rows="3">${esc(e0.description)}</textarea></label>
    <label>Spaces <span class="muted" style="font-weight:500">0 means unlimited</span><input type="number" name="capacity" min="0" value="${+e0.capacity || 0}"></label>
    <label style="display:flex;flex-direction:row;gap:10px;align-items:center;justify-content:flex-start"><input type="checkbox" name="public" style="width:20px;height:20px;min-height:0;padding:0;flex:none;margin:0" ${e0.public ? 'checked' : ''}> Show on the website</label>
-   <label style="display:flex;flex-direction:row;gap:10px;align-items:center;justify-content:flex-start"><input type="checkbox" name="reg" style="width:20px;height:20px;min-height:0;padding:0;flex:none;margin:0" ${e0.reg ? 'checked' : ''}> Let people sign up online</label>
+   <label style="display:flex;flex-direction:row;gap:10px;align-items:center;justify-content:flex-start"><input type="checkbox" name="reg" style="width:20px;height:20px;min-height:0;padding:0;flex:none;margin:0" ${e0.reg ? 'checked' : ''}> Let people sign up online <span id="regNote" class="muted" style="font-weight:500"></span></label>
    ${isNew ? '' : `<div><div class="bar" style="justify-content:space-between;margin-bottom:6px"><div style="font-weight:600;font-size:14px">Sign-ups <span class="muted" id="rCount" style="font-weight:500"></span></div><div class="bar"><button type="button" class="btn s" id="rAdd">Add person</button><button type="button" class="btn s" id="rExp">Export</button></div></div><div id="rList">${regList(e0)}</div></div>`}`,
    { ok: isNew ? 'Create event' : 'Save', left: isNew ? '' : '<button type="button" class="btn d left" id="eDel">Delete</button><button type="button" class="btn left" id="eMsg">Message sign-ups</button>',
      onOk: fd => { const cur = S.events.get(e0.id) || e0; put('events', { ...cur, image: pic, title: fd.get('title').trim(), date: fd.get('date'), start: fd.get('start'), end: fd.get('end'), location: fd.get('location').trim(), description: fd.get('description').trim(), capacity: Math.max(0, +fd.get('capacity') || 0), public: fd.get('public') === 'on', reg: fd.get('reg') === 'on' && !fd.get('repeat'), repeat: ['weekly', 'monthly'].includes(fd.get('repeat')) ? fd.get('repeat') : '', repeatUntil: fd.get('repeat') && /^\d{4}-\d{2}-\d{2}$/.test(fd.get('repeatUntil') || '') ? fd.get('repeatUntil') : '' }); } });
@@ -415,6 +418,7 @@ function openEvent(id) {
   $('#rAdd').onclick = () => { const c = S.events.get(e0.id); const name = prompt('Name'); if (!name) return; const email = prompt('Email (optional)') || ''; put('events', { ...c, regs: [...(c.regs || []), { id: uid('r'), name: name.trim().slice(0, 80), email: email.trim().slice(0, 120), phone: '', n: 1, at: new Date().toISOString() }] }); upd(); };
   $('#rExp').onclick = () => { const c = S.events.get(e0.id); download('signups.csv', csv([['Name', 'Email', 'Phone', 'People', 'Signed up', 'Came']].concat((c.regs || []).map(r => [r.name, r.email, r.phone, r.n || 1, r.at, r.came ? 'yes' : ''])))); };
   $('#eDel').onclick = () => { closeDlg(); undoable('Event deleted.', () => del('events', e0.id)); };
+  syncEventReg();
   const epb = () => { $('#evPicBox').innerHTML = pic ? `<img src="${esc(pic)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted" style="font-size:13px">No picture</span>'; $('#evPicX').hidden = !pic; };
   $('#evPic').onchange = e => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onerror = () => toast('That file is not a picture we can read.'); im.onload = () => {
     const sc = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc));
