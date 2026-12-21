@@ -228,7 +228,7 @@ V.website = {
       box.onclick = e => { const r = e.target.closest('[data-rm]'); if (r) save(r.dataset.rm === 'logo' ? { logo: '', icon16: '', icon32: '', icon192: '', icon512: '' } : { [r.dataset.rm]: '' }); };
     };
     brandUI();
-    const HN = { hero: 'Welcome banner', welcome: 'Welcome cards', mission: 'Our mission', ministries: 'Find your people (ministries)', watch: 'Watch online', team: 'Meet our team', life: 'Life together', testi: 'What people say', partner: 'Partner with us', faq: 'Common questions', connect: 'Connect and grow', loop: 'Stay in the loop', contact: 'Contact us', visit: 'Plan your visit' }, MN = { home: 'Home', ministries: 'Ministries', serve: 'Serve', team: 'Our team', events: 'Events', groups: 'Groups', give: 'Give', visit: 'Plan a visit' };
+    const HN = { hero: 'Welcome banner', welcome: 'Welcome cards', mission: 'Our mission', watch: 'Watch online', team: 'Meet our team', life: 'Life together', testi: 'What people say', partner: 'Partner with us', faq: 'Common questions', connect: 'Connect and grow', loop: 'Stay in the loop', contact: 'Contact us', visit: 'Plan your visit' }, MN = { home: 'Home', ministries: 'Ministries', serve: 'Serve', team: 'Our team', events: 'Events', groups: 'Groups', give: 'Give', visit: 'Plan a visit' };
     const fix = (v, all) => [...new Set([...(v || []).filter(x => all.includes(x)), ...all])];
     const drawLay = () => {
       const S0 = A.getSite(), H = fix(S0.homeOrder, Object.keys(HN)), M = fix(S0.menuOrder, Object.keys(MN)), hh = S0.homeHidden || [], mh = S0.menuHidden || [];

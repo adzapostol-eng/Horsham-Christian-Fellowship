@@ -133,7 +133,6 @@ R.home = () => {
   for (const k of LAY.home) { const el = main.querySelector(`[data-sec="${k}"]`); if (el) { main.append(el); el.hidden = LAY.homeHidden.includes(k); } }
   $('#hName').textContent = SITE.name; $('#hTag').textContent = SITE.tagline || '';
   $('#times').innerHTML = lines(SITE.services).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join('');
-  $('#minsHome').innerHTML = kids(null).map(m => `<article class="min" style="--c:${esc(m.color)}"><h3 data-edit-unit="${esc(m.id)}">${esc(m.name)}</h3>${m.description ? `<p>${esc(m.description)}</p>` : ''}${kids(m.id).length ? `<div class="chips">${kids(m.id).map(k => `<span class="chip">${esc(k.name)}</span>`).join('')}</div>` : ''}<button type="button" class="btn s" data-int="${esc(m.id)}">I'm interested</button></article>`).join('') || '<p>Ministries will appear here soon.</p>';
   $('#about').textContent = SITE.about || '';
   $('#missionTitle').textContent = SITE.missionTitle || 'Our mission';
   $('#missionText').textContent = SITE.missionText || 'Add your mission statement in the website editor.';
