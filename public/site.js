@@ -165,7 +165,10 @@ R.home = () => {
   const up = EVS.filter(e => e.date >= today()).slice(0, 3);
   $('#connectList').innerHTML = up.length ? up.map(e => { const d = parse(e.date); return `<article class="cev"><div class="cdate"><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</small></div><div><h3>${esc(e.title)}</h3><p>${e.allDay ? 'All day' : esc(fmtTime(e.start))}${e.location ? ' · ' + esc(e.location) : ''}</p></div></article>`; }).join('') : '<p class="center">No upcoming events yet. Check back soon.</p>';
   $('#watchTitle').textContent = SITE.watchTitle || 'Watch online'; $('#watchText').textContent = SITE.watchText || 'Watch our services online.';
-  const wl = $('#watchLink'); if (/^https:\/\//.test(SITE.watchLink || '')) { wl.href = SITE.watchLink; wl.hidden = false; } else wl.hidden = true;
+  const wl = $('#watchLink'), okLink = /^https:\/\//.test(SITE.watchLink || '');
+  if (okLink) { wl.href = SITE.watchLink; wl.textContent = 'Watch live ↗'; wl.hidden = false; }
+  else if (STAFF) { wl.removeAttribute('href'); wl.textContent = 'Add a live stream link (YouTube or Facebook)'; wl.hidden = false; }
+  else wl.hidden = true;
   const emb = streamEmbed(SITE.watchLink), vb = $('#vbox');
   if (emb && vb) { vb.classList.add('live'); vb.innerHTML = `<iframe src="${esc(emb)}" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`; }
   for (let i = 1; i <= 4; i++) { $('#team' + i + 'Name').textContent = SITE['team' + i + 'Name'] || 'Team member'; $('#team' + i + 'Role').textContent = SITE['team' + i + 'Role'] || 'Role'; }
