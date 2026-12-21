@@ -170,7 +170,8 @@ R.home = () => {
   else if (STAFF) { wl.removeAttribute('href'); wl.textContent = 'Add a live stream link (YouTube or Facebook)'; wl.hidden = false; }
   else wl.hidden = true;
   const emb = streamEmbed(SITE.watchLink), vb = $('#vbox');
-  if (emb && vb) { vb.classList.add('live'); vb.innerHTML = `<iframe src="${esc(emb)}" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`; }
+  if (vb && STAFF) { vb.dataset.edit = 'watchLink'; vb.classList.remove('live'); vb.innerHTML = `<span class="play"></span><span class="vtext">${okLink ? 'Live stream: ' + esc(SITE.watchLink) : 'Click here to set the live stream link (YouTube or Facebook)'}</span>`; }
+  else if (vb && emb) { vb.classList.add('live'); vb.innerHTML = `<iframe src="${esc(emb)}" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`; }
   for (let i = 1; i <= 4; i++) { $('#team' + i + 'Name').textContent = SITE['team' + i + 'Name'] || 'Team member'; $('#team' + i + 'Role').textContent = SITE['team' + i + 'Role'] || 'Role'; }
   for (const k of (window.HOME_PICS_ON || [])) { const img = document.querySelector(`[data-photo="${k}"]`); if (img) { img.src = '/homepic/' + k + '?v=' + Date.now(); img.hidden = false; img.parentElement.classList.add('has-pic'); } }
   $('#vTimes').textContent = lines(SITE.services).join('\n') || 'Service times coming soon';
