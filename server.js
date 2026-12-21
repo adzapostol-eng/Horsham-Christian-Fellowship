@@ -103,6 +103,8 @@ function layoutOf(site) {
   const o = (v, ok) => { const a = idList(v, ok); return [...a, ...ok.filter(x => !a.includes(x))]; };
   return { home: o(site.homeOrder, HOME_SECS), homeHidden: idList(site.homeHidden, HOME_SECS.filter(x => x !== 'hero')), menu: o(site.menuOrder, MENU_KEYS), menuHidden: idList(site.menuHidden, MENU_KEYS.filter(x => x !== 'home')) };
 }
+// A ministry's banner or logo picture: only a small, well-formed JPEG/PNG/WebP data URL is published.
+const unitImage = u => (typeof u.image === 'string' && u.image.length < 300000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u.image) ? u.image : '');
 // A ministry's public contact is whatever an admin typed into its "Public contact" fields: nothing is taken from the people directory.
 function unitContact(u) {
   const email = emailOk(String(u.contactEmail || '').trim()) ? String(u.contactEmail).trim().slice(0, 120) : '', phone = clean(u.contactPhone, 40), name = clean(u.contactName, 80);
@@ -125,7 +127,7 @@ function publicSite() {
     events: publicEvents(),
     hasTeam: docs.all('members').some(m => m.onTeam && m.name),
     groups: docs.all('groups').filter(g => g.open && g.name).map(g => ({ id: g.id, name: g.name, description: g.description || '', day: g.day || '', time: g.time || '', place: g.place || '' })).sort((a, b) => a.name.localeCompare(b.name)),
-    ministries: units.map(u => ({ id: u.id, name: u.name, kind: u.kind, parentId: map.has(u.parentId) ? u.parentId : null, description: u.description || '', color: unitColor(map, u.id), contact: unitContact(u) }))
+    ministries: units.map(u => ({ id: u.id, name: u.name, kind: u.kind, parentId: map.has(u.parentId) ? u.parentId : null, description: u.description || '', color: unitColor(map, u.id), contact: unitContact(u), image: unitImage(u) }))
   };
 }
 const regCount = e => (e.regs || []).reduce((n, r) => n + (Number(r.n) || 1), 0);

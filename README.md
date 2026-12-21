@@ -184,3 +184,7 @@ In **People → Statuses** (owner and administrators) you can rename, add and de
 ## Deleting on the Ministries page
 
 Select a ministry, sub-ministry or group on the **Ministries** page and press **Delete** in its header. Its sub-ministries and groups move up a level, its shifts move with it, and members stay in the directory. You can undo for a few seconds.
+
+## Ministry banners and logos
+
+In a ministry's edit form, **Banner or logo** lets you upload a picture (shrunk automatically). It shows at the top of that ministry's card on the Ministries page, and as a small thumbnail on its sub-ministries and groups. Pictures are stored in the database; nothing is sent elsewhere.
