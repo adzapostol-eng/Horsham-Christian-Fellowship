@@ -91,6 +91,11 @@ function unitColor(units, id) { let u = units.get(id), g = 0; while (u && g++ < 
 const IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const brandImg = kind => { const b = docs.get('settings', 'brand') || {}, d = b[kind]; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? { d, v: String(b.v || '') } : null; };
 // Photos for the home page sections, one settings document per section (key "homepic-<name>").
+// Editable text for the home page sections, sent to the public site.
+const SECTION_TEXT = ['welcomeTitle', 'welcomeText', 'wantTitle', 'wantText', 'missionTitle', 'missionText', 'partnerTitle', 'partnerText', 'teamTitle', 'lifeTitle', 'watchTitle', 'watchText', 'watchLink'];
+for (let i = 1; i <= 3; i++) SECTION_TEXT.push('value' + i + 'Title', 'value' + i + 'Text', 't' + i + 'Quote', 't' + i + 'Name');
+for (let i = 1; i <= 4; i++) SECTION_TEXT.push('team' + i + 'Name', 'team' + i + 'Role');
+for (let i = 1; i <= 5; i++) SECTION_TEXT.push('faq' + i + 'Q', 'faq' + i + 'A');
 const HOME_PICS = ['mission', 'partner', 'team1', 'team2', 'team3', 'team4', 'life1', 'life2', 'life3', 'life4'];
 const homePic = key => { const d = (docs.get('settings', 'homepic-' + key) || {}).d; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? d : null; };
 function sendBrand(req, res, kind) {
@@ -126,7 +131,7 @@ function publicSite() {
     layout: layoutOf(site),
     homePics: HOME_PICS.filter(k => homePic(k)),
     brand: { eventsBanner: !!brandImg('bannerEvents'), logo: !!brandImg('logo'), banner: !!brandImg('banner'), v: String((docs.get('settings', 'brand') || {}).v || '') },
-    site: { name: site.name, tagline: site.tagline, about: site.about, services: site.services, address: site.address, email: site.email, phone: site.phone },
+    site: { name: site.name, tagline: site.tagline, about: site.about, services: site.services, address: site.address, email: site.email, phone: site.phone, ...Object.fromEntries(SECTION_TEXT.map(k => [k, String(site[k] || '').slice(0, 600)])) },
     giving: giving.publicInfo(),
     events: publicEvents(),
     hasTeam: docs.all('members').some(m => m.onTeam && m.name),
