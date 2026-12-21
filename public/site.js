@@ -144,6 +144,8 @@ R.home = () => {
   $('#lifeTitle').textContent = SITE.lifeTitle || 'Life together';
   for (let i = 1; i <= 3; i++) { $('#t' + i + 'Quote').textContent = SITE['t' + i + 'Quote'] || 'Add a testimony in the website editor.'; $('#t' + i + 'Name').textContent = SITE['t' + i + 'Name'] || 'Member'; }
   for (let i = 1; i <= 5; i++) { $('#faq' + i + 'Q').textContent = SITE['faq' + i + 'Q'] || 'Question ' + i; $('#faq' + i + 'A').textContent = SITE['faq' + i + 'A'] || 'Answer ' + i; }
+  const up = EVS.filter(e => e.date >= today()).slice(0, 3);
+  $('#connectList').innerHTML = up.length ? up.map(e => { const d = parse(e.date); return `<article class="cev"><div class="cdate"><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</small></div><div><h3>${esc(e.title)}</h3><p>${e.allDay ? 'All day' : esc(fmtTime(e.start))}${e.location ? ' · ' + esc(e.location) : ''}</p></div></article>`; }).join('') : '<p class="center">No upcoming events yet. Check back soon.</p>';
   $('#watchTitle').textContent = SITE.watchTitle || 'Watch online'; $('#watchText').textContent = SITE.watchText || 'Watch our services online.';
   const wl = $('#watchLink'); if (/^https:\/\//.test(SITE.watchLink || '')) { wl.href = SITE.watchLink; wl.hidden = false; } else wl.hidden = true;
   for (let i = 1; i <= 4; i++) { $('#team' + i + 'Name').textContent = SITE['team' + i + 'Name'] || 'Team member'; $('#team' + i + 'Role').textContent = SITE['team' + i + 'Role'] || 'Role'; }

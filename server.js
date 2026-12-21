@@ -100,7 +100,7 @@ function sendBrand(req, res, kind) {
   const m = img.d.match(/^data:(image\/[a-z]+);base64,(.*)$/);
   res.writeHead(200, { 'Content-Type': m[1], 'Cache-Control': 'no-cache', ETag: etag, 'X-Content-Type-Options': 'nosniff' }); res.end(Buffer.from(m[2], 'base64'));
 }
-const HOME_SECS = ['hero', 'welcome', 'mission', 'serve', 'ministries', 'watch', 'team', 'life', 'testi', 'partner', 'faq', 'visit'], MENU_KEYS = ['home', 'ministries', 'serve', 'team', 'events', 'groups', 'give', 'visit'];
+const HOME_SECS = ['hero', 'welcome', 'mission', 'serve', 'ministries', 'watch', 'team', 'life', 'testi', 'partner', 'connect', 'faq', 'loop', 'contact', 'visit'], MENU_KEYS = ['home', 'ministries', 'serve', 'team', 'events', 'groups', 'give', 'visit'];
 const idList = (v, ok) => Array.isArray(v) ? [...new Set(v.filter(x => ok.includes(x)))] : [];
 function layoutOf(site) {
   const o = (v, ok) => { const a = idList(v, ok); return [...a, ...ok.filter(x => !a.includes(x))]; };

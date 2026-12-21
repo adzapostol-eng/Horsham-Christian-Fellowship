@@ -260,3 +260,18 @@ body.editing .pic{outline:2px dashed var(--orange);outline-offset:3px;cursor:poi
 .q p{margin:0 0 18px;color:#5b6478}
 .watch{background:#f5f7fb}
 .watch .lede{max-width:60ch}
+
+/* ---- stage four: connect, stay in the loop, contact ---- */
+.cevs{display:grid;gap:12px;max-width:720px;margin:32px auto;text-align:left}
+.cev{display:flex;gap:16px;align-items:center;background:#fff;border:1px solid #e7e9ef;border-radius:16px;padding:16px 18px}
+.cdate{width:60px;height:60px;border-radius:14px;background:var(--navy);color:#fff;display:grid;place-items:center;text-align:center;flex:none}
+.cdate b{font-size:22px;line-height:1}
+.cdate small{display:block;font-size:12px;text-transform:uppercase}
+.cev h3{font-size:18px;color:var(--ink2)}
+.cev p{margin:4px 0 0;color:#5b6478;font-size:15px}
+.connect{background:#fdf8f4}
+.connect h2,.loop h2,.contact h2{color:var(--ink2)}
+.loop .lede,.contact .lede,.connect .lede{color:#5b6478;margin:0 auto}
+.loop{background:#fff}
+.contact{background:#f5f7fb}
+footer{background:var(--navy)}
