@@ -87,6 +87,16 @@ setInterval(() => { for (const s of streams) s.write(': ping\n\n'); }, 25000).un
 const live = s => (s.assigned || []).filter(a => a.st !== 'declined');
 function unitPath(units, id) { const out = []; let u = units.get(id), g = 0; while (u && g++ < 30) { out.unshift(u.name); u = units.get(u.parentId); } return out; }
 function unitColor(units, id) { let u = units.get(id), g = 0; while (u && g++ < 30) { if (u.color) return u.color; u = units.get(u.parentId); } return '#7a4a5a'; }
+// Church logo and banner: uploaded images kept as data URLs in the "brand" settings document, served as plain images.
+const IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const brandImg = kind => { const b = docs.get('settings', 'brand') || {}, d = b[kind]; return typeof d === 'string' && d.length < 600000 && IMG_RE.test(d) ? { d, v: String(b.v || '') } : null; };
+function sendBrand(req, res, kind) {
+  const img = brandImg(kind); if (!img) return send(res, 404, { error: 'No image' });
+  const etag = '"' + kind + '-' + img.v + '"';
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag }); return res.end(); }
+  const m = img.d.match(/^data:(image\/[a-z]+);base64,(.*)$/);
+  res.writeHead(200, { 'Content-Type': m[1], 'Cache-Control': 'no-cache', ETag: etag, 'X-Content-Type-Options': 'nosniff' }); res.end(Buffer.from(m[2], 'base64'));
+}
 const HOME_SECS = ['hero', 'serve', 'ministries', 'visit'], MENU_KEYS = ['home', 'ministries', 'serve', 'team', 'events', 'groups', 'give', 'visit'];
 const idList = (v, ok) => Array.isArray(v) ? [...new Set(v.filter(x => ok.includes(x)))] : [];
 function layoutOf(site) {
@@ -109,6 +119,7 @@ function publicSite() {
   const map = new Map(units.map(u => [u.id, u]));
   return {
     layout: layoutOf(site),
+    brand: { logo: !!brandImg('logo'), banner: !!brandImg('banner'), v: String((docs.get('settings', 'brand') || {}).v || '') },
     site: { name: site.name, tagline: site.tagline, about: site.about, services: site.services, address: site.address, email: site.email, phone: site.phone },
     giving: giving.publicInfo(),
     events: publicEvents(),
@@ -474,6 +485,7 @@ async function api(req, res, url) {
     }
     return send(res, 404, { error: 'Not found' });
   }
+  if (p === '/api/admin/brand' && m === 'GET') { if (!roles.can(me.role, 'settings')) return send(res, 403, { error: 'Your role does not allow this.' }); const b = docs.get('settings', 'brand') || {}; return send(res, 200, { logo: brandImg('logo') ? b.logo : '', banner: brandImg('banner') ? b.banner : '' }); }
   if (p === '/api/admin/users' && m === 'GET') return send(res, 200, { users: users.list(), me, roles: Object.fromEntries(Object.entries(roles.ROLES).map(([k, v]) => [k, { label: v.label, desc: v.desc }])) });
   if (p === '/api/admin/users' && m === 'POST') {
     const b = await readJson(req, 1e4);
@@ -533,6 +545,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     if (url.pathname === '/healthz') return send(res, 200, 'ok');
+    if (url.pathname === '/brand/logo' && req.method === 'GET') return sendBrand(req, res, 'logo');
+    if (url.pathname === '/brand/banner' && req.method === 'GET') return sendBrand(req, res, 'banner');
     if (url.pathname === '/sw.js') return fs.readFile(path.join(ROOT, 'public/sw.js'), (e, buf) => { if (e) return send(res, 404, 'Not found'); res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }); res.end(buf); });
     if (url.pathname === '/manifest.webmanifest' || url.pathname === '/admin.webmanifest') return send(res, 200, JSON.stringify(manifest(url.pathname.startsWith('/admin'))), { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
     if (PAGES[url.pathname]) return serveFile(res, path.join(ROOT, PAGES[url.pathname]));

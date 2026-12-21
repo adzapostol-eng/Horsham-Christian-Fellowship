@@ -171,3 +171,11 @@ Each ministry or sub-ministry has a **Public contact** (name, email, optional ph
 ## Member statuses
 
 In **People → Statuses** (owner and administrators) you can rename, add and delete statuses, including the built-in ones (Member, Regular attender, Visitor, Child, Inactive). You can only delete a status nobody has, so use **Move to Member** first. At least one status must remain, and deleted built-in ones can be restored. New people and welcome-desk additions start as Member (or the first remaining status).
+
+## Logo and banner
+
+**Edit website → Logo and banner** (owner and administrators) lets you upload your church logo and a banner picture. Pictures are shrunk automatically in the browser and stored in the database (nothing is sent to another service).
+
+- **Logo:** website header and footer, admin menu, staff sign-in, check-in pages and the browser tab icon.
+- **Banner:** behind the home page welcome section and every page heading.
+- The home-screen app icon is separate; replace the files in `public/icon-*.png` (or run `scripts/make-icons.js`) to change it.

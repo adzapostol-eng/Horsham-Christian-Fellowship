@@ -184,6 +184,8 @@ V.website = {
       <label>Address<textarea name="address" rows="2" maxlength="300">${f('address')}</textarea></label>
       <div class="two"><label>Public email<input type="email" name="email" maxlength="120" value="${f('email')}"></label><label>Public phone<input type="tel" name="phone" maxlength="40" value="${f('phone')}"></label></div>
       <div><button type="submit" class="btn p">Save and refresh preview</button></div></div></form>
+     <section class="panel" style="margin-top:16px"><h2>Logo and banner</h2><p class="muted" style="margin:0 0 12px">The logo shows in the website header and footer, the admin menu, sign-in pages, check-in pages and the browser tab. The banner is the picture behind the home page and every page heading.</p>
+      <div id="brandBox"><span class="muted">Loading…</span></div></section>
      <section class="panel" style="margin-top:16px"><h2>Arrange pages</h2><p class="muted" style="margin:0 0 10px">Use the arrows to reorder. The eye shows or hides.</p><div id="lay"></div></section>
      <section class="panel" style="margin-top:16px"><h2>Other pages</h2><p class="muted" style="margin:0 0 10px">These are edited where the information lives.</p>
       <div class="bar"><a class="btn s" href="#ministries">Ministries</a><a class="btn s" href="#team">Our team</a><a class="btn s" href="#events">Events</a><a class="btn s" href="#groups">Groups</a><a class="btn s" href="#giving">Giving page</a></div></section>
@@ -192,6 +194,35 @@ V.website = {
   },
   body() { return ''; },
   bind() {
+    const brandUI = async known => {
+      let b = known || { logo: '', banner: '' }; if (!known) try { b = await A.api('/api/admin/brand'); } catch {}
+      const box = $('#brandBox'); if (!box) return;
+      const blk = (k, title, hint, prev) => `<div style="margin-bottom:16px"><div style="font-weight:600;margin-bottom:6px">${title} <span class="muted" style="font-weight:500">${hint}</span></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${b[k] ? `<img src="${esc(b[k])}" alt="" style="${prev};background:#f3eee9;border-radius:10px;object-fit:contain">` : '<span class="muted">None yet</span>'}<label class="btn s" style="cursor:pointer;margin:0">${b[k] ? 'Replace' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" data-up="${k}" hidden></label>${b[k] ? `<button type="button" class="btn s g" data-rm="${k}">Remove</button>` : ''}</div></div>`;
+      box.innerHTML = blk('logo', 'Logo', 'square or wide, transparent PNG is best', 'height:64px;max-width:200px') + blk('banner', 'Banner', 'a wide photo, about 1600 × 600', 'height:80px;max-width:100%');
+      const save = nb => { b = { ...b, ...nb }; A.queueOp('settings', 'brand', { id: 'brand', logo: b.logo || '', banner: b.banner || '', v: Date.now() }); brandUI(b); toast('Saved.'); setTimeout(() => $('#wsReload') && $('#wsReload').click(), 700); };
+      box.onchange = e => {
+        const inp = e.target.closest('[data-up]'); if (!inp || !inp.files[0]) return;
+        const kind = inp.dataset.up, fr = new FileReader();
+        fr.onload = () => {
+          const im = new Image();
+          im.onerror = () => toast('That file is not a picture we can read.');
+          im.onload = () => {
+            const w = im.naturalWidth, h = im.naturalHeight, max = kind === 'logo' ? 320 : 1600, sc = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(h * sc));
+            const g = c.getContext('2d'); if (kind === 'banner') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(im, 0, 0, c.width, c.height);
+            let out = kind === 'logo' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82);
+            if (kind === 'logo' && out.length > 300000) out = c.toDataURL('image/webp', 0.9);
+            for (let q = 0.7; out.length > 450000 && q > 0.3; q -= 0.1) out = c.toDataURL('image/jpeg', q);
+            if (out.length > 550000) return toast('That picture is too large. Try a smaller one.');
+            save({ [kind]: out });
+          };
+          im.src = fr.result;
+        };
+        fr.readAsDataURL(inp.files[0]);
+      };
+      box.onclick = e => { const r = e.target.closest('[data-rm]'); if (r) save({ [r.dataset.rm]: '' }); };
+    };
+    brandUI();
     const HN = { hero: 'Welcome banner', serve: 'Serve this week', ministries: 'Find your people (ministries)', visit: 'Plan your visit' }, MN = { home: 'Home', ministries: 'Ministries', serve: 'Serve', team: 'Our team', events: 'Events', groups: 'Groups', give: 'Give', visit: 'Plan a visit' };
     const fix = (v, all) => [...new Set([...(v || []).filter(x => all.includes(x)), ...all])];
     const drawLay = () => {

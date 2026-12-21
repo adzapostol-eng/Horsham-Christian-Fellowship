@@ -167,3 +167,9 @@ textarea{min-height:90px;resize:vertical}
 header#hd{padding-top:env(safe-area-inset-top)}
 [hidden]{display:none!important}
 .ct{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-weight:700;font-size:15px}.ct a{color:inherit}
+
+/* Church banner: behind the home page hero and every page heading */
+.has-banner .ph{background:linear-gradient(rgba(61,15,34,.74),rgba(61,15,34,.82)),var(--banner) center/cover no-repeat}
+.has-banner .hero{background:linear-gradient(rgba(255,244,232,.78),rgba(247,167,124,.72)),var(--banner) center/cover no-repeat}
+.has-banner .hero .scene{display:none}
+.logo{display:flex;align-items:center;gap:10px}
