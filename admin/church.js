@@ -11,7 +11,7 @@ const STATUS = new Proxy({}, { get: (_, k) => stMap()[k], ownKeys: () => Reflect
 function manageStatuses() {
   const draw = () => {
     const S0 = A.getSite(), custom = S0.customStatuses || [], used = k => people().filter(m => m.status === k).length;
-    const row = (k, label, isCustom) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input data-st="${esc(k)}" maxlength="30" value="${esc(label)}" style="flex:1"><span class="muted" style="width:70px;font-size:13px">${used(k)} ${used(k) === 1 ? 'person' : 'people'}</span>${isCustom ? `<button type="button" class="btn s d" data-delst="${esc(k)}" ${used(k) ? 'disabled title="Move these people to another status first"' : ''}>Delete</button>` : '<span style="width:64px"></span>'}</div>`;
+    const row = (k, label, isCustom) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input data-st="${esc(k)}" maxlength="30" value="${esc(label)}" style="flex:1"><span class="muted" style="width:70px;font-size:13px">${used(k)} ${used(k) === 1 ? 'person' : 'people'}</span>${k !== 'member' && used(k) ? `<button type="button" class="btn s" data-tomem="${esc(k)}">Move to Member</button>` : ''}${isCustom ? `<button type="button" class="btn s d" data-delst="${esc(k)}" ${used(k) ? 'disabled title="Move these people to another status first"' : ''}>Delete</button>` : '<span style="width:64px"></span>'}</div>`;
     return Object.entries(STATUS_BASE).map(([k]) => row(k, stMap()[k], false)).join('') + custom.map(c => row(c.id, c.label, true)).join('') + `<div style="display:flex;gap:8px;margin-top:12px"><input id="stNew" maxlength="30" placeholder="New status, e.g. Youth, Leader, Moved away" style="flex:1"><button type="button" class="btn s" id="stAdd">Add</button></div>`;
   };
   const save = () => { const S0 = A.getSite(), labels = {}, custom = (S0.customStatuses || []).map(c => ({ ...c })); for (const i of document.querySelectorAll('[data-st]')) { const k = i.dataset.st, v = i.value.trim(); if (!v) continue; const c = custom.find(x => x.id === k); if (c) c.label = v; else if (STATUS_BASE[k] && v !== STATUS_BASE[k]) labels[k] = v; } A.setSite({ ...S0, statusLabels: labels, customStatuses: custom }); };
@@ -20,6 +20,7 @@ function manageStatuses() {
   box.onclick = e => {
     const S0 = A.getSite();
     if (e.target.id === 'stAdd') { const v = document.getElementById('stNew').value.trim(); if (!v) return; if (Object.values(stMap()).some(x => x.toLowerCase() === v.toLowerCase())) { toast('That status already exists.'); return; } save(); A.setSite({ ...A.getSite(), customStatuses: [...(A.getSite().customStatuses || []), { id: 's' + Math.random().toString(36).slice(2, 8), label: v }] }); box.innerHTML = draw(); return; }
+    const tm = e.target.closest('[data-tomem]'); if (tm) { const list = people().filter(m => m.status === tm.dataset.tomem); if (!confirm(`Change ${list.length} ${list.length === 1 ? 'person' : 'people'} to Member?`)) return; save(); list.forEach(m => put('members', { ...m, status: 'member' })); box.innerHTML = draw(); toast('Moved to Member.'); return; }
     const d = e.target.closest('[data-delst]'); if (d) { save(); A.setSite({ ...A.getSite(), customStatuses: (A.getSite().customStatuses || []).filter(c => c.id !== d.dataset.delst) }); box.innerHTML = draw(); }
   };
 }
@@ -51,7 +52,7 @@ const MB = { q: '', status: '', tag: '', tab: 'people' };
 function matchQ(m, q) { q = lc(q); return !q || lc(m.name).includes(q) || lc(m.email).includes(q) || lc(m.phone).includes(q) || lc(householdName(m.familyId)).includes(q); }
 function householdOpts(sel) { return `<option value="">No household</option>${[...S.families.values()].sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.id)}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__new">New household…</option>`; }
 function openMember(id, preset = {}) {
-  const isNew = !id; let m = isNew ? { id: uid('m'), first: '', last: '', email: '', phone: '', address: '', birthday: '', status: 'visitor', familyId: '', tags: [], notes: '', joined: today(), ...preset } : S.members.get(id);
+  const isNew = !id; let m = isNew ? { id: uid('m'), first: '', last: '', email: '', phone: '', address: '', birthday: '', status: 'member', familyId: '', tags: [], notes: '', joined: today(), ...preset } : S.members.get(id);
   if (!m) return;
   let teamPhoto = m.teamPhoto || '', more = false;
   if (preset.team) m = { ...m, onTeam: true, teamOrder: m.teamOrder || [...S.members.values()].filter(x => x.onTeam).length + 1 };
@@ -301,7 +302,7 @@ V.attendance = {
     $('#atEdit').onclick = () => openDlg('Services and meetings', `<label>One per line<textarea name="s" rows="5">${esc(services().join('\n'))}</textarea></label>`, { ok: 'Save', onOk: fd => { A.setSite({ ...A.getSite(), attServices: fd.get('s').trim() }); } });
     $('#atForm').onsubmit = e => { e.preventDefault(); const i = $('#atCode'); atScan(i.value); i.value = ''; i.focus(); };
     $('#atCam').onclick = startAtCam;
-    $('#atVisitor').onclick = () => openMember(null, { status: 'visitor', after: id => { const d = attDoc(AT.date, AT.service); put('attendance', { ...d, present: [...new Set([...d.present, id])] }); } });
+    $('#atVisitor').onclick = () => openMember(null, { status: 'member', after: id => { const d = attDoc(AT.date, AT.service); put('attendance', { ...d, present: [...new Set([...d.present, id])] }); } });
     $('#atExp').onclick = () => { const rows = [...S.attendance.values()].sort((a, b) => a.date.localeCompare(b.date)).flatMap(a => a.present.map(id => { const m = S.members.get(id); return [a.date, a.service, m ? nameOf(m) : '(removed)', m ? STATUS[m.status] : '']; })); download('attendance.csv', csv([['Date', 'Service', 'Person', 'Status']].concat(rows))); };
     $('#atQ').oninput = e => { AT.q = e.target.value; paint(); };
     $('#body').onclick = e => { const b = e.target.closest('[data-here]'); if (b) togglePresent(b.dataset.here); };
@@ -332,7 +333,7 @@ function openGroup(id) {
     const ok = e.target.closest('[data-ok]'), no = e.target.closest('[data-no]'), cur = S.groups.get(g.id); if (!cur) return;
     const rid = (ok || no)?.dataset.ok || (ok || no)?.dataset.no; const r = (cur.requests || []).find(x => x.id === rid); if (!r) return;
     let next = { ...cur, requests: cur.requests.filter(x => x.id !== rid) };
-    if (ok) { let m = people().find(x => r.email && lc(x.email) === lc(r.email)); if (!m) { const [first, ...rest] = r.name.split(' '); m = { id: uid('m'), first, last: rest.join(' '), name: r.name, email: r.email, phone: r.phone || '', address: '', birthday: '', status: 'visitor', familyId: '', tags: [], notes: 'Asked to join ' + cur.name, joined: today() }; put('members', m); } next.memberIds = [...new Set([...(cur.memberIds || []), m.id])]; sel.add(m.id); cnt(); $('#gList').innerHTML = memberPicks(sel, $('#gQ').value); }
+    if (ok) { let m = people().find(x => r.email && lc(x.email) === lc(r.email)); if (!m) { const [first, ...rest] = r.name.split(' '); m = { id: uid('m'), first, last: rest.join(' '), name: r.name, email: r.email, phone: r.phone || '', address: '', birthday: '', status: 'member', familyId: '', tags: [], notes: 'Asked to join ' + cur.name, joined: today() }; put('members', m); } next.memberIds = [...new Set([...(cur.memberIds || []), m.id])]; sel.add(m.id); cnt(); $('#gList').innerHTML = memberPicks(sel, $('#gQ').value); }
     put('groups', next); e.target.closest('.ciRow').remove();
   };
   const d = $('#gDel'); if (d) d.onclick = () => { closeDlg(); undoable('Group deleted.', () => del('groups', g.id)); };
