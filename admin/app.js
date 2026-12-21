@@ -12,8 +12,9 @@ const fmtDay=(s,o={weekday:'short',month:'short',day:'numeric'})=>parse(s).toLoc
 const fmtTime=t=>{if(!t)return'';const[h,m]=t.split(':').map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})};
 const byName=(a,b)=>String(a.name).localeCompare(String(b.name));
 const COLORS=['#c2412d','#2f6fd6','#7a3db8','#d18a00','#1f8a70','#b0306a','#3b6e8f','#8a5a2b'];
-const COLS=['units','people','slots'];
-const S={units:new Map,people:new Map,slots:new Map};
+const SCHED=['units','people','slots'];
+const COLS=[...SCHED,'members','families','groups','events','attendance'];
+const S=Object.fromEntries(COLS.map(c=>[c,new Map]));
 let mode='loading',SITE={},ME=null;
 const st={view:'today',week:weekStart(today()),filter:'',openOnly:false,unit:null,collapsed:new Set,q:'',vf:''};
 const CLIENT=uid('c');
@@ -315,7 +316,7 @@ function servingHTML(d){
   <div class="two2"><section><div class="sh"><h2>Most active volunteers</h2></div>${top}</section><section><div class="sh"><h2>Haven't served in 60 days</h2></div>${idle}</section></div>
   <section><div class="sh"><h2>From the website</h2></div><div class="stats">${stat(d.web.signups,'shift sign-ups')}${stat(d.web.interest,'ministry interest forms')}${stat(d.web.newPeople,'new volunteers')}</div></section>`}
 function webHTML(d){
-  const t=d.totals,e=d.events,pg={'/':'Home','/serve':'Serve','/ministries':'Ministries','/give':'Give'};
+  const t=d.totals,e=d.events,pg={'/':'Home','/serve':'Serve','/ministries':'Ministries','/give':'Give','/events':'Events','/groups':'Groups'};
   if(!t.pv)return `<div class="empty" style="padding:40px"><h2 style="color:var(--ink);margin-bottom:6px">No visits recorded yet</h2><p>The public website now counts anonymous page views. Visit your site and they will appear here.</p></div>`;
   const mx=Math.max(1,...d.series.map(x=>x.uv)),n=d.series.length,conv=t.serveUv?Math.round(e.signup/t.serveUv*1000)/10:0;
   const stats=`<div class="stats">${stat(t.uv,'visitors (unique per day)')}${stat(t.pv,'page views')}${stat(t.serveUv,'viewed the Serve page')}${stat(e.signup,'shift sign-ups',true)}${stat(e.interest,'interest forms sent')}${stat(conv+'%','of Serve visitors signed up')}</div>`;
@@ -396,10 +397,11 @@ V.settings={shell(){return `<div class="top"><div><h1>Settings</h1><p>Your publi
   $('#ulist').onclick=e=>{const b=e.target.closest('[data-du]');if(b)confirmDlg('Remove this admin?','They will no longer be able to sign in.','Remove',async()=>{try{await api('/api/admin/users/'+b.dataset.du,{method:'DELETE'});toast('Admin removed.');loadUsers()}catch(err){toast(err.message)}})};
   $('#userForm').onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));try{await api('/api/admin/users',{method:'POST',body:JSON.stringify(fd)});e.target.reset();toast(fd.name+' can now sign in. Share the temporary password with them.');loadUsers()}catch(err){toast(err.message)}};
   $('#pwForm').onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));try{await api('/api/admin/password',{method:'POST',body:JSON.stringify(fd)});e.target.reset();toast('Password changed.')}catch(err){toast(err.message)}};
-  $('#body').addEventListener('click',e=>{if(e.target.closest('#resetBtn'))confirmDlg('Clear all data?','This deletes every ministry, volunteer and shift for everyone. You can undo right after.','Clear everything',()=>undoable('All data cleared.',()=>{for(const c of COLS)for(const id of [...S[c].keys()])del(c,id)}))})},
+  $('#body').addEventListener('click',e=>{if(e.target.closest('#resetBtn'))confirmDlg('Clear all data?','This deletes every ministry, volunteer and shift for everyone. You can undo right after.','Clear everything',()=>undoable('All data cleared.',()=>{for(const c of SCHED)for(const id of [...S[c].keys()])del(c,id)}))})},
  body(){const n=S.units.size+S.people.size+S.slots.size;return `<p style="margin:0 0 12px">${S.units.size} ministries and groups, ${S.people.size} volunteers, ${S.slots.size} shifts.</p><div class="bar"><button type="button" class="btn" id="loadSample">Load sample church</button>${n?'<button type="button" class="btn d" id="resetBtn">Clear all data</button>':''}</div>`}};
 
 /* ---------- check-in ---------- */
+const BK={kind:'people'};
 const CI={d:null,err:'',stream:null,timer:0,last:'',lastAt:0};
 async function loadCI(){try{CI.d=await api('/api/admin/checkin');CI.err=''}catch(e){CI.err=e.message}if(cur==='checkin')paint()}
 function stopCam(){clearInterval(CI.timer);CI.timer=0;if(CI.stream){CI.stream.getTracks().forEach(t=>t.stop());CI.stream=null}const v=$('#ciVid');if(v){v.srcObject=null;v.hidden=true}}
@@ -425,12 +427,13 @@ V.checkin={shell(){return `<div class="top"><div><h1>Check-in</h1><p>Scan volunt
  body(){if(CI.err)return `<div class="empty">${esc(CI.err)}</div>`;return CI.d?ciHTML(CI.d):'<div class="empty">Loading…</div>'},
  bind(){stopCam();CI.d=null;$('#ciForm').onsubmit=e=>{e.preventDefault();const i=$('#ciCode');doScan(i.value);i.value='';i.focus()};$('#ciCam').onclick=startCam;$('#ciExport').onclick=exportHours;
   $('#body').onclick=e=>{const b=e.target.closest('[data-ci]');if(b)ciAct(b.dataset.p,b.dataset.s,b.dataset.ci)};$('#ciCode').focus();loadCI()}};
-V.badges={shell(){return `<div class="top"><div><h1>QR badges</h1><p>One personal QR code for each volunteer. Print, cut out and hand them out.</p></div><div class="bar no-print"><a class="btn" href="#checkin" style="text-decoration:none">Back</a><button type="button" class="btn p" id="bgPrint">Print</button></div></div><div id="body"></div>`},
+V.badges={shell(){return `<div class="top"><div><h1>QR badges</h1><p>One personal QR code for each volunteer. Print, cut out and hand them out.</p></div><div class="bar no-print"><select id="bgKind" style="width:auto" aria-label="Whose badges"><option value="people">Volunteers</option><option value="members">Everyone in the directory</option></select><a class="btn" href="#checkin" style="text-decoration:none">Back</a><button type="button" class="btn p" id="bgPrint">Print</button></div></div><div id="body"></div>`},
  body(){if(!CI.badges)return '<div class="empty">Loading…</div>';if(!CI.badges.length)return '<div class="empty">Add volunteers first.</div>';
   return `<div class="badges">${CI.badges.map(b=>{const q=qrcode(0,'M');q.addData(location.origin+'/c/'+b.token);q.make();return `<div class="badge"><small>${esc(SITE.name||'')}</small><b>${esc(b.name)}</b>${q.createSvgTag({cellSize:4,margin:0,scalable:true})}<small>Scan to check in or out</small><div class="no-print" style="margin-top:8px"><button type="button" class="btn s g" data-reset="${esc(b.id)}">New code</button></div></div>`}).join('')}</div>`},
- bind(){CI.badges=null;$('#bgPrint').onclick=()=>print();
-  $('#body').onclick=e=>{const b=e.target.closest('[data-reset]');if(b)confirmDlg('Replace this QR code?','The old printed code will stop working.','Replace',async()=>{try{await api('/api/admin/checkin/reset',{method:'POST',body:JSON.stringify({person:b.dataset.reset})});toast('New code made.');CI.badges=(await api('/api/admin/checkin/badges')).badges;paint()}catch(x){toast(x.message)}})};
-  api('/api/admin/checkin/badges').then(d=>{CI.badges=d.badges;paint()}).catch(x=>toast(x.message))}};
+ bind(){CI.badges=null;$('#bgPrint').onclick=()=>print();$('#bgKind').value=BK.kind;$('#bgKind').onchange=e=>{BK.kind=e.target.value;CI.badges=null;paint();loadBadges()};
+  $('#body').onclick=e=>{const b=e.target.closest('[data-reset]');if(b)confirmDlg('Replace this QR code?','The old printed code will stop working.','Replace',async()=>{try{await api('/api/admin/checkin/reset',{method:'POST',body:JSON.stringify({person:b.dataset.reset})});toast('New code made.');CI.badges=(await api('/api/admin/checkin/badges?kind='+BK.kind)).badges;paint()}catch(x){toast(x.message)}})};
+  loadBadges()}};
+function loadBadges(){api('/api/admin/checkin/badges?kind='+BK.kind).then(d=>{CI.badges=d.badges;paint()}).catch(x=>toast(x.message))}
 addEventListener('hashchange',stopCam);
 setInterval(()=>{if(cur==='checkin'&&!document.hidden)loadCI()},15000);
 
@@ -442,12 +445,12 @@ function draw(){if(mode==='loading'||!cur)return;const b=$('#body');if(!b)return
 function paint(){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
 addEventListener('hashchange',route);
 
-function loadSample(){if(!window.flockSample){toast('Sample data is unavailable.');return}const d=window.flockSample(today());for(const c of COLS)for(const o of d[c])put(c,o);toast('Sample church loaded.')}
+function loadSample(){if(!window.flockSample){toast('Sample data is unavailable.');return}const d=window.flockSample(today());for(const c of SCHED)for(const o of d[c])put(c,o);toast('Sample church loaded.')}
 $('#logoutBtn').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST'})}catch{}location.href='/admin/login'};
 
 /* ---------- boot ---------- */
 async function reloadAll(){
-  try{const d=await api('/api/admin/data');for(const c of COLS)S[c]=new Map(d[c].map(o=>[o.id,o]));SITE=d.site||{};ME=d.me;
+  try{const d=await api('/api/admin/data');for(const c of COLS)S[c]=new Map((d[c]||[]).map(o=>[o.id,o]));SITE=d.site||{};ME=d.me;
     $('#mode').textContent='Signed in as '+ME.name;
     if(mode==='loading'){mode='api';route()}else paint()}
   catch(e){if(mode==='loading')main.innerHTML=`<div class="loading">Could not load data: ${esc(e.message)}. Retrying…</div>`;setTimeout(reloadAll,4000)}}
@@ -455,8 +458,9 @@ function listen(){
   const es=new EventSource('/api/admin/events');let lost=false;
   es.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.origin===CLIENT)return;
     for(const o of m.ops||[]){if(o.col==='settings'){if(o.id==='site'&&o.data)SITE=o.data;continue}if(!S[o.col])continue;o.data?S[o.col].set(o.id,o.data):S[o.col].delete(o.id)}
-    paint();if(m.origin==='web')toast('New sign-up from the website.')};
+    paint();if(m.origin==='web')toast('New sign-up from the website.');if(m.origin==='web-event')toast('New event sign-up from the website.');if(m.origin==='web-group')toast('New group request from the website.')};
   es.onerror=()=>{lost=true;$('#mode').textContent='Reconnecting…'};
   es.onopen=()=>{if(lost){lost=false;reloadAll()}}}
+window.APP={$,esc,uid,iso,parse,addDays,today,fmtDay,fmtTime,byName,initials,pcolor,S,put,del,api,toast,openDlg,confirmDlg,closeDlg,undoable,stat,csv,download,paint,V,queueOp,units,uname,descIds,BK,getSite:()=>SITE,setSite:o=>{SITE=o;queueOp('settings','site',SITE)}};
 route();reloadAll();listen();
 }

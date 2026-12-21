@@ -1,0 +1,305 @@
+// Church management screens: people directory, attendance, groups, events and messages.
+// Loaded after app.js, which shares its helpers through window.APP.
+{
+const A = window.APP;
+const { $, esc, uid, iso, parse, addDays, today, fmtDay, fmtTime, S, put, del, api, toast, openDlg, confirmDlg, closeDlg, undoable, stat, csv, download, paint, V, queueOp, uname, descIds, BK } = A;
+
+const STATUS = { member: 'Member', regular: 'Regular attender', visitor: 'Visitor', child: 'Child', inactive: 'Inactive' };
+const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const lc = t => String(t || '').trim().toLowerCase();
+const people = () => [...S.members.values()].sort((a, b) => String(a.name).localeCompare(b.name));
+const active = () => people().filter(m => m.status !== 'inactive');
+const nameOf = m => [m.first, m.last].filter(Boolean).join(' ').trim() || m.name || 'Unnamed';
+const clk = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const chip = (cls, t) => `<span class="flag ${cls}">${esc(t)}</span>`;
+const dayLabel = d => d ? fmtDay(d, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const attendanceOf = id => [...S.attendance.values()].filter(a => (a.present || []).includes(id)).sort((a, b) => b.date.localeCompare(a.date));
+const groupsOf = id => [...S.groups.values()].filter(g => (g.memberIds || []).includes(id));
+const services = () => String(A.getSite().attServices ?? 'Sunday service\nMidweek').split('\n').map(x => x.trim()).filter(Boolean);
+const tagsOf = m => (m.tags || []);
+const allTags = () => [...new Set(people().flatMap(tagsOf))].sort();
+const bday = m => { const b = m.birthday; if (!/^\d{4}-\d{2}-\d{2}$/.test(b || '')) return null; return { m: +b.slice(5, 7), d: +b.slice(8, 10), y: +b.slice(0, 4) }; };
+function nextBirthday(m) {
+  const b = bday(m); if (!b) return null;
+  const t = parse(today()); let d = new Date(t.getFullYear(), b.m - 1, b.d);
+  if (d < t) d = new Date(t.getFullYear() + 1, b.m - 1, b.d);
+  return { date: iso(d), days: Math.round((d - t) / 864e5), turning: b.y > 1900 ? d.getFullYear() - b.y : null };
+}
+const householdName = id => S.families.get(id)?.name || '';
+
+/* ================= PEOPLE ================= */
+const MB = { q: '', status: '', tag: '', tab: 'people' };
+function matchQ(m, q) { q = lc(q); return !q || lc(m.name).includes(q) || lc(m.email).includes(q) || lc(m.phone).includes(q) || lc(householdName(m.familyId)).includes(q); }
+function householdOpts(sel) { return `<option value="">No household</option>${[...S.families.values()].sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.id)}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__new">New household…</option>`; }
+function openMember(id, preset = {}) {
+  const isNew = !id, m = isNew ? { id: uid('m'), first: '', last: '', email: '', phone: '', address: '', birthday: '', status: 'visitor', familyId: '', tags: [], notes: '', joined: today(), ...preset } : S.members.get(id);
+  if (!m) return;
+  const hist = isNew ? [] : attendanceOf(m.id), gs = isNew ? [] : groupsOf(m.id);
+  const fam = m.familyId ? people().filter(x => x.familyId === m.familyId && x.id !== m.id) : [];
+  const cutoff = addDays(today(), -84), recent = hist.filter(a => a.date >= cutoff).length;
+  openDlg(isNew ? 'Add person' : nameOf(m), `
+   <div class="two"><label>First name<input name="first" required value="${esc(m.first)}" autocomplete="off"></label><label>Last name<input name="last" value="${esc(m.last)}" autocomplete="off"></label></div>
+   <div class="two"><label>Email<input type="email" name="email" value="${esc(m.email)}"></label><label>Phone<input type="tel" name="phone" value="${esc(m.phone)}"></label></div>
+   <div class="two"><label>Status<select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === m.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label>Birthday<input type="date" name="birthday" value="${esc(m.birthday)}"></label></div>
+   <div class="two"><label>Household<select name="familyId" id="m-fam">${householdOpts(m.familyId)}</select></label><label>Joined<input type="date" name="joined" value="${esc(m.joined)}"></label></div>
+   <label id="m-famnew" hidden>New household name<input name="famName" placeholder="e.g. The Brown family" value="${esc(m.last ? 'The ' + m.last + ' family' : '')}"></label>
+   <label>Address<textarea name="address" rows="2">${esc(m.address)}</textarea></label>
+   <label>Tags <span class="muted" style="font-weight:500">comma separated, e.g. youth, new member, elder</span><input name="tags" value="${esc(tagsOf(m).join(', '))}"></label>
+   <label>Private notes <span class="muted" style="font-weight:500">only staff can see these</span><textarea name="notes" rows="3">${esc(m.notes)}</textarea></label>
+   ${isNew ? '' : `<div><div style="font-weight:600;font-size:14px;margin-bottom:6px">At a glance</div><p style="margin:0" class="muted">${hist.length ? `Last at church ${esc(dayLabel(hist[0].date))}. ${recent} time${recent === 1 ? '' : 's'} in the last 12 weeks, ${hist.length} in total.` : 'No attendance recorded yet.'}</p>
+   ${gs.length ? `<p style="margin:6px 0 0">Groups: ${gs.map(g => esc(g.name)).join(', ')}</p>` : ''}
+   ${fam.length ? `<p style="margin:6px 0 0">Household: ${fam.map(x => esc(nameOf(x))).join(', ')}</p>` : ''}</div>`}`,
+   { ok: isNew ? 'Add person' : 'Save',
+     left: isNew ? '' : `<button type="button" class="btn d left" id="mDel">Delete</button>${m.personId && S.people.has(m.personId) ? '' : '<button type="button" class="btn" id="mVol">Also a volunteer</button>'}`,
+     onOk: fd => {
+       const first = fd.get('first').trim(), last = fd.get('last').trim();
+       let familyId = fd.get('familyId');
+       if (familyId === '__new') { const f = { id: uid('f'), name: fd.get('famName').trim() || (last ? 'The ' + last + ' family' : 'New household') }; put('families', f); familyId = f.id; }
+       put('members', { ...m, first, last, name: [first, last].filter(Boolean).join(' '), email: fd.get('email').trim(), phone: fd.get('phone').trim(), status: fd.get('status'), birthday: fd.get('birthday'), joined: fd.get('joined'), familyId, address: fd.get('address').trim(), tags: fd.get('tags').split(',').map(x => x.trim()).filter(Boolean), notes: fd.get('notes').trim() });
+       if (preset.after) preset.after(m.id);
+     } });
+  $('#m-fam').onchange = e => { $('#m-famnew').hidden = e.target.value !== '__new'; };
+  const del_ = $('#mDel'); if (del_) del_.onclick = () => { closeDlg(); undoable(nameOf(m) + ' deleted.', () => { del('members', m.id); for (const g of S.groups.values()) if ((g.memberIds || []).includes(m.id)) put('groups', { ...g, memberIds: g.memberIds.filter(x => x !== m.id) }); }); };
+  const vol = $('#mVol'); if (vol) vol.onclick = () => { const pid = uid('p'); put('people', { id: pid, name: nameOf(m), email: m.email, phone: m.phone, unitIds: [], blackouts: [], memberId: m.id }); put('members', { ...m, personId: pid }); closeDlg(); toast(nameOf(m) + ' added to volunteers.'); };
+}
+function importVolunteers() {
+  const have = new Set([...S.members.values()].map(m => m.personId).filter(Boolean)), emails = new Set(people().map(m => lc(m.email)).filter(Boolean));
+  let n = 0;
+  for (const p of S.people.values()) {
+    if (have.has(p.id) || (p.email && emails.has(lc(p.email)))) continue;
+    const [first, ...rest] = String(p.name).split(' ');
+    const id = uid('m'); put('members', { id, first, last: rest.join(' '), name: p.name, email: p.email || '', phone: p.phone || '', address: '', birthday: '', status: 'regular', familyId: '', tags: ['volunteer'], notes: '', joined: today(), personId: p.id }); n++;
+  }
+  toast(n ? n + ' volunteer' + (n === 1 ? '' : 's') + ' added to the directory.' : 'Everyone is already in the directory.');
+}
+function peopleBody() {
+  const list = people();
+  if (MB.tab === 'households') {
+    const fams = [...S.families.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return fams.length ? fams.map(f => { const ms = list.filter(m => m.familyId === f.id); return `<section class="panel" style="margin-bottom:12px"><div class="bar" style="justify-content:space-between"><h2 style="margin:0">${esc(f.name)}</h2><button type="button" class="btn s" data-fam="${esc(f.id)}">Rename</button></div>${ms.length ? ms.map(m => `<div class="ciRow"><div><b>${esc(nameOf(m))}</b> <span class="muted">${esc(STATUS[m.status] || '')}</span></div><button type="button" class="btn s g" data-m="${esc(m.id)}">Open</button></div>`).join('') : '<p class="muted" style="margin:6px 0 0">Nobody in this household yet.</p>'}</section>`; }).join('') : '<div class="empty">Households appear when you group people into a family from their profile.</div>';
+  }
+  const rows = list.filter(m => (!MB.status || m.status === MB.status) && (!MB.tag || tagsOf(m).includes(MB.tag)) && (MB.status || m.status !== 'inactive' || MB.q) && matchQ(m, MB.q));
+  const nb = list.filter(m => m.status !== 'inactive').map(m => ({ m, b: nextBirthday(m) })).filter(x => x.b && x.b.days <= 30).sort((a, b) => a.b.days - b.b.days);
+  const t = today(), monthAgo = addDays(t, -30), mo = active();
+  const stats = `<div class="stats">${stat(mo.length, 'people')}${stat(list.filter(m => m.status === 'member').length, 'members')}${stat(list.filter(m => m.status === 'visitor').length, 'visitors')}${stat(list.filter(m => (m.joined || '') >= monthAgo).length, 'new in the last 30 days', true)}${stat(nb.length, 'birthdays in 30 days')}</div>`;
+  const table = rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Status</th><th>Contact</th><th>Household</th><th>Last at church</th></tr></thead><tbody>${rows.map(m => { const h = attendanceOf(m.id)[0]; return `<tr data-m="${esc(m.id)}" style="cursor:pointer"><td><b>${esc(nameOf(m))}</b>${tagsOf(m).length ? `<br><small class="muted">${esc(tagsOf(m).join(', '))}</small>` : ''}</td><td>${chip(m.status === 'member' ? 'ok' : m.status === 'visitor' ? 'warn' : m.status === 'inactive' ? 'bad' : '', STATUS[m.status] || m.status)}</td><td>${esc(m.email)}${m.email && m.phone ? '<br>' : ''}<small class="muted">${esc(m.phone)}</small></td><td>${esc(householdName(m.familyId))}</td><td>${h ? esc(dayLabel(h.date)) : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : `<div class="empty">${list.length ? 'Nobody matches that search.' : 'Add the first person, or import your volunteers.'}</div>`;
+  const bd = nb.length ? `<section class="panel" style="margin-bottom:18px"><h2 style="margin:0 0 6px">Birthdays coming up</h2>${nb.slice(0, 8).map(x => `<div class="ciRow"><span><b>${esc(nameOf(x.m))}</b>${x.b.turning ? ` turns ${x.b.turning}` : ''}</span><span class="muted">${x.b.days === 0 ? 'Today' : x.b.days === 1 ? 'Tomorrow' : esc(fmtDay(x.b.date))}</span></div>`).join('')}</section>` : '';
+  return stats + bd + table;
+}
+V.members = {
+  shell() { return `<div class="top"><div><h1>People</h1><p>Your church directory: members, regulars, visitors and households.</p></div><div class="bar"><button type="button" class="btn" id="mImp">Import volunteers</button><button type="button" class="btn" id="mExp">Export CSV</button><button type="button" class="btn p" id="mAdd">Add person</button></div></div>
+   <div class="bar" style="margin-bottom:16px"><input id="mQ" type="search" placeholder="Search name, email, phone or household" value="${esc(MB.q)}" style="flex:1;min-width:220px"><select id="mTab" style="width:auto" aria-label="View"><option value="people">People</option><option value="households">Households</option></select><select id="mSt" style="width:auto" aria-label="Status"><option value="">All active</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select id="mTag" style="width:auto" aria-label="Tag"><option value="">Any tag</option>${allTags().map(t => `<option>${esc(t)}</option>`).join('')}</select></div><div id="body"></div>`; },
+  body: peopleBody,
+  bind() {
+    $('#mTab').value = MB.tab; $('#mSt').value = MB.status; $('#mTag').value = MB.tag;
+    $('#mQ').oninput = e => { MB.q = e.target.value; paint(); };
+    $('#mTab').onchange = e => { MB.tab = e.target.value; paint(); };
+    $('#mSt').onchange = e => { MB.status = e.target.value; paint(); };
+    $('#mTag').onchange = e => { MB.tag = e.target.value; paint(); };
+    $('#mAdd').onclick = () => openMember(null);
+    $('#mImp').onclick = importVolunteers;
+    $('#mExp').onclick = () => download('people.csv', csv([['First name', 'Last name', 'Status', 'Email', 'Phone', 'Birthday', 'Household', 'Address', 'Tags', 'Joined']].concat(people().map(m => [m.first, m.last, STATUS[m.status], m.email, m.phone, m.birthday, householdName(m.familyId), m.address, tagsOf(m).join('; '), m.joined]))));
+    $('#body').onclick = e => {
+      const r = e.target.closest('[data-m]'); if (r) return openMember(r.dataset.m);
+      const f = e.target.closest('[data-fam]'); if (f) { const fam = S.families.get(f.dataset.fam); openDlg('Rename household', `<label>Household name<input name="n" required value="${esc(fam.name)}"></label>`, { ok: 'Save', left: '<button type="button" class="btn d left" id="fDel">Delete household</button>', onOk: fd => put('families', { ...fam, name: fd.get('n').trim() }) }); $('#fDel').onclick = () => { closeDlg(); for (const m of S.members.values()) if (m.familyId === fam.id) put('members', { ...m, familyId: '' }); del('families', fam.id); }; }
+    };
+  }
+};
+
+/* ================= ATTENDANCE ================= */
+const AT = { date: today(), service: '', q: '', stream: null, timer: 0 };
+const attId = (d, s) => 'a-' + d + '-' + slug(s);
+const attDoc = (d, s) => S.attendance.get(attId(d, s)) || { id: attId(d, s), date: d, service: s, present: [] };
+function togglePresent(mid) {
+  const d = attDoc(AT.date, AT.service), has = d.present.includes(mid);
+  put('attendance', { ...d, present: has ? d.present.filter(x => x !== mid) : [...d.present, mid] });
+}
+function stopAtCam() { clearInterval(AT.timer); AT.timer = 0; if (AT.stream) { AT.stream.getTracks().forEach(t => t.stop()); AT.stream = null; } const v = $('#atVid'); if (v) { v.srcObject = null; v.hidden = true; } }
+addEventListener('hashchange', stopAtCam);
+let atLast = '', atLastAt = 0;
+async function atScan(text) {
+  text = String(text || '').trim(); if (!text || (text === atLast && Date.now() - atLastAt < 4000)) return; atLast = text; atLastAt = Date.now();
+  const r = $('#atRes');
+  try { const d = await api('/api/admin/attend/scan', { method: 'POST', body: JSON.stringify({ token: text, date: AT.date, service: AT.service }) }); r.className = 'ok'; r.textContent = d.already ? d.name + ' was already marked present.' : d.name + ' is marked present.'; }
+  catch (e) { r.className = 'bad'; r.textContent = e.message; }
+  r.hidden = false;
+}
+async function startAtCam() {
+  if (!('BarcodeDetector' in window)) { toast('This browser cannot scan with the camera. Use a handheld scanner, or search by name.'); return; }
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] }); AT.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const v = $('#atVid'); v.srcObject = AT.stream; v.hidden = false; await v.play();
+    AT.timer = setInterval(async () => { try { const r = await det.detect(v); if (r[0]) atScan(r[0].rawValue); } catch {} }, 400);
+  } catch { stopAtCam(); toast('Could not open the camera. Check the browser permission.'); }
+}
+function attBody() {
+  const doc = attDoc(AT.date, AT.service), here = new Set(doc.present);
+  const mine = [...S.attendance.values()].filter(a => a.service === AT.service).sort((a, b) => a.date.localeCompare(b.date));
+  const last12 = mine.filter(a => a.date >= addDays(AT.date, -84) && a.date <= AT.date);
+  const avg = last12.length ? Math.round(last12.reduce((n, a) => n + a.present.length, 0) / last12.length) : 0;
+  const prev = mine.filter(a => a.date < AT.date).pop();
+  const vis = doc.present.filter(id => S.members.get(id)?.status === 'visitor').length;
+  const stats = `<div class="stats">${stat(doc.present.length, 'here on ' + fmtDay(AT.date, { month: 'short', day: 'numeric' }), true)}${stat(vis, 'visitors')}${stat(prev ? prev.present.length : '—', 'at the previous one')}${stat(avg || '—', 'average, last 12 weeks')}</div>`;
+  const q = lc(AT.q), list = (q ? people().filter(m => matchQ(m, q)) : active()).slice(0, 400);
+  const rows = list.map(m => `<div class="ciRow"><div><b>${esc(nameOf(m))}</b> ${m.status === 'visitor' ? chip('warn', 'Visitor') : ''}<br><small class="muted">${esc(householdName(m.familyId))}</small></div>${here.has(m.id) ? `<button type="button" class="btn s" data-here="${esc(m.id)}" style="background:#e3f4ea;color:#14633a">Here ✓</button>` : `<button type="button" class="btn s p" data-here="${esc(m.id)}">Mark here</button>`}</div>`).join('');
+  const cols = [...Array(Math.max(0, 12 - last12.length)).fill(null), ...last12.slice(-12)], top = Math.max(1, ...last12.map(x => x.present.length));
+  const bars = last12.length ? `<div class="scroll"><div class="chart">${cols.map(a => a ? `<div title="${esc(fmtDay(a.date))}: ${a.present.length}"><i class="v" style="height:${a.present.length / top * 100}%"></i></div>` : '<div></div>').join('')}</div><div class="axis">${cols.map(a => `<span>${a ? esc(fmtDay(a.date, { month: 'numeric', day: 'numeric' })) : ''}</span>`).join('')}</div></div>` : '<div class="empty">Attendance history will appear here.</div>';
+  const cut = addDays(AT.date, -28);
+  const away = active().filter(m => (m.status === 'member' || m.status === 'regular')).map(m => ({ m, h: attendanceOf(m.id)[0] })).filter(x => x.h && x.h.date < cut).sort((a, b) => b.h.date.localeCompare(a.h.date)).slice(0, 15);
+  return stats + `<section style="margin-bottom:24px"><div class="sh"><h2>Attendance over time</h2><span class="muted" style="font-size:14px">${esc(AT.service)}</span></div>${bars}</section>
+   <div class="two2"><section><div class="sh"><h2>Who is here</h2></div>${rows || '<div class="empty">Nobody found.</div>'}</section>
+   <section><div class="sh"><h2>Not seen in 4+ weeks</h2></div>${away.length ? away.map(x => `<div class="ciRow"><span><b>${esc(nameOf(x.m))}</b><br><small class="muted">${esc(x.m.phone || x.m.email)}</small></span><span class="muted">${esc(dayLabel(x.h.date))}</span></div>`).join('') : '<p class="muted">Everyone who comes regularly has been seen recently.</p>'}</section></div>`;
+}
+V.attendance = {
+  shell() {
+    const sv = services(); if (!AT.service || !sv.includes(AT.service)) AT.service = sv[0] || 'Sunday service';
+    return `<div class="top"><div><h1>Attendance</h1><p>Mark who came to a service or meeting.</p></div><div class="bar"><a class="btn" href="#badges" id="atBadges" style="text-decoration:none">Print QR badges</a><button type="button" class="btn" id="atExp">Export CSV</button><button type="button" class="btn p" id="atVisitor">New visitor</button></div></div>
+    <div class="bar" style="margin-bottom:14px"><input type="date" id="atDate" value="${esc(AT.date)}" max="${esc(today())}" style="width:auto"><select id="atSvc" style="width:auto">${services().map(s => `<option ${s === AT.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><button type="button" class="btn s g" id="atEdit">Edit services</button><input id="atQ" type="search" placeholder="Search by name" value="${esc(AT.q)}" style="flex:1;min-width:180px"></div>
+    <section class="panel" style="margin-bottom:18px"><h2 style="margin:0 0 4px">Scan a QR badge</h2><form id="atForm" class="bar"><input id="atCode" placeholder="Handheld scanner or paste a link" autocomplete="off" style="flex:1;min-width:220px"><button type="submit" class="btn p">Mark present</button><button type="button" class="btn" id="atCam">Use camera</button></form><video id="atVid" hidden playsinline muted></video><p id="atRes" hidden role="status" style="margin:12px 0 0;padding:12px 14px;border-radius:12px;font-weight:700"></p></section><div id="body"></div>`;
+  },
+  body: attBody,
+  bind() {
+    stopAtCam();
+    $('#atDate').onchange = e => { AT.date = e.target.value || today(); paint(); };
+    $('#atSvc').onchange = e => { AT.service = e.target.value; paint(); };
+    $('#atBadges').onclick = () => { BK.kind = 'members'; };
+    $('#atEdit').onclick = () => openDlg('Services and meetings', `<label>One per line<textarea name="s" rows="5">${esc(services().join('\n'))}</textarea></label>`, { ok: 'Save', onOk: fd => { A.setSite({ ...A.getSite(), attServices: fd.get('s').trim() }); } });
+    $('#atForm').onsubmit = e => { e.preventDefault(); const i = $('#atCode'); atScan(i.value); i.value = ''; i.focus(); };
+    $('#atCam').onclick = startAtCam;
+    $('#atVisitor').onclick = () => openMember(null, { status: 'visitor', after: id => { const d = attDoc(AT.date, AT.service); put('attendance', { ...d, present: [...new Set([...d.present, id])] }); } });
+    $('#atExp').onclick = () => { const rows = [...S.attendance.values()].sort((a, b) => a.date.localeCompare(b.date)).flatMap(a => a.present.map(id => { const m = S.members.get(id); return [a.date, a.service, m ? nameOf(m) : '(removed)', m ? STATUS[m.status] : '']; })); download('attendance.csv', csv([['Date', 'Service', 'Person', 'Status']].concat(rows))); };
+    $('#atQ').oninput = e => { AT.q = e.target.value; paint(); };
+    $('#body').onclick = e => { const b = e.target.closest('[data-here]'); if (b) togglePresent(b.dataset.here); };
+  }
+};
+
+/* ================= GROUPS ================= */
+const memberPicks = (sel, q) => people().filter(m => m.status !== 'inactive' && (!q || matchQ(m, q))).slice(0, 150).map(m => `<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" name="mem" value="${esc(m.id)}" ${sel.has(m.id) ? 'checked' : ''}>${esc(nameOf(m))}</label>`).join('') || '<span class="muted">Nobody found.</span>';
+function openGroup(id) {
+  const isNew = !id, g = isNew ? { id: uid('g'), name: '', description: '', leaderId: '', day: '', time: '', place: '', open: false, memberIds: [], requests: [] } : S.groups.get(id);
+  if (!g) return;
+  const sel = new Set(g.memberIds || []);
+  const reqs = (gg) => (gg.requests || []).map(r => `<div class="ciRow"><div><b>${esc(r.name)}</b><br><small class="muted">${esc(r.email)} ${esc(r.phone || '')}</small>${r.message ? `<br><small>${esc(r.message)}</small>` : ''}</div><div style="display:flex;gap:6px"><button type="button" class="btn s p" data-ok="${esc(r.id)}">Add</button><button type="button" class="btn s g" data-no="${esc(r.id)}">Dismiss</button></div></div>`).join('');
+  openDlg(isNew ? 'New group' : g.name, `
+   <label>Group name<input name="name" required value="${esc(g.name)}"></label>
+   <label>Description<textarea name="description" rows="3">${esc(g.description)}</textarea></label>
+   <div class="two"><label>Leader<select name="leaderId"><option value="">No leader yet</option>${people().map(m => `<option value="${esc(m.id)}" ${m.id === g.leaderId ? 'selected' : ''}>${esc(nameOf(m))}</option>`).join('')}</select></label><label>Meets<select name="day"><option value="">Choose a day</option>${DAYS.map(d => `<option ${d === g.day ? 'selected' : ''}>${d}</option>`).join('')}</select></label></div>
+   <div class="two"><label>Time<input type="time" name="time" value="${esc(g.time)}"></label><label>Where<input name="place" value="${esc(g.place)}"></label></div>
+   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="open" ${g.open ? 'checked' : ''}> Show on the website and accept requests to join</label>
+   ${(g.requests || []).length ? `<div id="gReqs"><div style="font-weight:600;font-size:14px;margin-bottom:6px">Requests to join</div>${reqs(g)}</div>` : ''}
+   <div><div style="font-weight:600;font-size:14px;margin-bottom:6px">Members <span class="muted" id="gCount" style="font-weight:500"></span></div><input type="search" id="gQ" placeholder="Search people" style="margin-bottom:6px"><div id="gList" style="max-height:220px;overflow:auto">${memberPicks(sel, '')}</div></div>`,
+   { ok: isNew ? 'Create group' : 'Save', left: isNew ? '' : '<button type="button" class="btn d left" id="gDel">Delete</button><button type="button" class="btn left" id="gMsg">Message group</button>',
+     onOk: fd => { put('groups', { ...(S.groups.get(g.id) || g), name: fd.get('name').trim(), description: fd.get('description').trim(), leaderId: fd.get('leaderId'), day: fd.get('day'), time: fd.get('time'), place: fd.get('place').trim(), open: fd.get('open') === 'on', memberIds: [...sel] }); } });
+  const cnt = () => { $('#gCount').textContent = '(' + sel.size + ')'; }; cnt();
+  $('#gList').onchange = e => { e.target.checked ? sel.add(e.target.value) : sel.delete(e.target.value); cnt(); };
+  $('#gQ').oninput = e => { $('#gList').innerHTML = memberPicks(sel, e.target.value); };
+  const gr = $('#gReqs'); if (gr) gr.onclick = e => {
+    const ok = e.target.closest('[data-ok]'), no = e.target.closest('[data-no]'), cur = S.groups.get(g.id); if (!cur) return;
+    const rid = (ok || no)?.dataset.ok || (ok || no)?.dataset.no; const r = (cur.requests || []).find(x => x.id === rid); if (!r) return;
+    let next = { ...cur, requests: cur.requests.filter(x => x.id !== rid) };
+    if (ok) { let m = people().find(x => r.email && lc(x.email) === lc(r.email)); if (!m) { const [first, ...rest] = r.name.split(' '); m = { id: uid('m'), first, last: rest.join(' '), name: r.name, email: r.email, phone: r.phone || '', address: '', birthday: '', status: 'visitor', familyId: '', tags: [], notes: 'Asked to join ' + cur.name, joined: today() }; put('members', m); } next.memberIds = [...new Set([...(cur.memberIds || []), m.id])]; sel.add(m.id); cnt(); $('#gList').innerHTML = memberPicks(sel, $('#gQ').value); }
+    put('groups', next); e.target.closest('.ciRow').remove();
+  };
+  const d = $('#gDel'); if (d) d.onclick = () => { closeDlg(); undoable('Group deleted.', () => del('groups', g.id)); };
+  const mg = $('#gMsg'); if (mg) mg.onclick = () => { MSG.aud = 'group:' + g.id; closeDlg(); location.hash = '#messages'; };
+}
+V.groups = {
+  shell() { return `<div class="top"><div><h1>Groups</h1><p>Small groups, classes and teams that meet during the week.</p></div><div class="bar"><button type="button" class="btn p" id="gAdd">New group</button></div></div><div id="body"></div>`; },
+  body() {
+    const gs = [...S.groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return gs.length ? `<div class="gridc">${gs.map(g => { const l = S.members.get(g.leaderId); return `<button type="button" class="panel gcard" data-g="${esc(g.id)}"><h2 style="margin:0 0 4px">${esc(g.name)}</h2><p class="muted" style="margin:0 0 8px">${esc([g.day, g.time && fmtTime(g.time), g.place].filter(Boolean).join(' · ') || 'No schedule yet')}</p><p style="margin:0">${(g.memberIds || []).length} member${(g.memberIds || []).length === 1 ? '' : 's'}${l ? ' · Led by ' + esc(nameOf(l)) : ''}</p><p style="margin:8px 0 0">${g.open ? chip('ok', 'On website') : ''} ${(g.requests || []).length ? chip('warn', g.requests.length + ' request' + (g.requests.length === 1 ? '' : 's')) : ''}</p></button>`; }).join('')}</div>` : '<div class="empty">No groups yet. Create your first small group.</div>';
+  },
+  bind() { $('#gAdd').onclick = () => openGroup(null); $('#body').onclick = e => { const b = e.target.closest('[data-g]'); if (b) openGroup(b.dataset.g); }; }
+};
+
+/* ================= EVENTS ================= */
+const EV = { when: 'upcoming' };
+const regN = e => (e.regs || []).reduce((n, r) => n + (+r.n || 1), 0);
+function openEvent(id) {
+  const isNew = !id, e0 = isNew ? { id: uid('e'), title: '', date: today(), start: '10:00', end: '', location: '', description: '', capacity: 0, public: true, reg: true, regs: [] } : S.events.get(id);
+  if (!e0) return;
+  const regList = ev => (ev.regs || []).map(r => `<div class="ciRow"><div><b>${esc(r.name)}</b>${+r.n > 1 ? ` <span class="muted">+${r.n - 1}</span>` : ''}<br><small class="muted">${esc(r.email)} ${esc(r.phone || '')}</small></div><div style="display:flex;gap:6px;align-items:center"><label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" data-came="${esc(r.id)}" ${r.came ? 'checked' : ''}>Came</label><button type="button" class="btn s g" data-rm="${esc(r.id)}">Remove</button></div></div>`).join('') || '<p class="muted" style="margin:0">Nobody has signed up yet.</p>';
+  openDlg(isNew ? 'New event' : e0.title, `
+   <label>Title<input name="title" required value="${esc(e0.title)}"></label>
+   <div class="two"><label>Date<input type="date" name="date" required value="${esc(e0.date)}"></label><label>Where<input name="location" value="${esc(e0.location)}"></label></div>
+   <div class="two"><label>Starts<input type="time" name="start" value="${esc(e0.start)}"></label><label>Ends<input type="time" name="end" value="${esc(e0.end)}"></label></div>
+   <label>Details<textarea name="description" rows="3">${esc(e0.description)}</textarea></label>
+   <label>Spaces <span class="muted" style="font-weight:500">0 means unlimited</span><input type="number" name="capacity" min="0" value="${+e0.capacity || 0}"></label>
+   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="public" ${e0.public ? 'checked' : ''}> Show on the website</label>
+   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="reg" ${e0.reg ? 'checked' : ''}> Let people sign up online</label>
+   ${isNew ? '' : `<div><div class="bar" style="justify-content:space-between;margin-bottom:6px"><div style="font-weight:600;font-size:14px">Sign-ups <span class="muted" id="rCount" style="font-weight:500"></span></div><div class="bar"><button type="button" class="btn s" id="rAdd">Add person</button><button type="button" class="btn s" id="rExp">Export</button></div></div><div id="rList">${regList(e0)}</div></div>`}`,
+   { ok: isNew ? 'Create event' : 'Save', left: isNew ? '' : '<button type="button" class="btn d left" id="eDel">Delete</button><button type="button" class="btn left" id="eMsg">Message sign-ups</button>',
+     onOk: fd => { const cur = S.events.get(e0.id) || e0; put('events', { ...cur, title: fd.get('title').trim(), date: fd.get('date'), start: fd.get('start'), end: fd.get('end'), location: fd.get('location').trim(), description: fd.get('description').trim(), capacity: Math.max(0, +fd.get('capacity') || 0), public: fd.get('public') === 'on', reg: fd.get('reg') === 'on' }); } });
+  if (isNew) return;
+  const upd = () => { const c = S.events.get(e0.id); $('#rList').innerHTML = regList(c); $('#rCount').textContent = '(' + regN(c) + (c.capacity > 0 ? ' of ' + c.capacity : '') + ')'; }; upd();
+  $('#rList').onclick = ev => { const b = ev.target.closest('[data-rm]'); if (!b) return; const c = S.events.get(e0.id); put('events', { ...c, regs: c.regs.filter(r => r.id !== b.dataset.rm) }); upd(); };
+  $('#rList').onchange = ev => { const b = ev.target.closest('[data-came]'); if (!b) return; const c = S.events.get(e0.id); put('events', { ...c, regs: c.regs.map(r => r.id === b.dataset.came ? { ...r, came: b.checked } : r) }); };
+  $('#rAdd').onclick = () => { const c = S.events.get(e0.id); const name = prompt('Name'); if (!name) return; const email = prompt('Email (optional)') || ''; put('events', { ...c, regs: [...(c.regs || []), { id: uid('r'), name: name.trim().slice(0, 80), email: email.trim().slice(0, 120), phone: '', n: 1, at: new Date().toISOString() }] }); upd(); };
+  $('#rExp').onclick = () => { const c = S.events.get(e0.id); download('signups.csv', csv([['Name', 'Email', 'Phone', 'People', 'Signed up', 'Came']].concat((c.regs || []).map(r => [r.name, r.email, r.phone, r.n || 1, r.at, r.came ? 'yes' : ''])))); };
+  $('#eDel').onclick = () => { closeDlg(); undoable('Event deleted.', () => del('events', e0.id)); };
+  $('#eMsg').onclick = () => { MSG.aud = 'event:' + e0.id; closeDlg(); location.hash = '#messages'; };
+}
+V.events = {
+  shell() { return `<div class="top"><div><h1>Events</h1><p>Plan events and take sign-ups on your website.</p></div><div class="bar"><select id="eWhen" style="width:auto"><option value="upcoming">Upcoming</option><option value="past">Past</option></select><button type="button" class="btn p" id="eAdd">New event</button></div></div><div id="body"></div>`; },
+  body() {
+    const t = today(), all = [...S.events.values()], list = all.filter(e => EV.when === 'upcoming' ? e.date >= t : e.date < t).sort((a, b) => EV.when === 'upcoming' ? (a.date + a.start).localeCompare(b.date + b.start) : (b.date + b.start).localeCompare(a.date + a.start));
+    return list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>When</th><th>Event</th><th>Where</th><th>Sign-ups</th><th></th></tr></thead><tbody>${list.map(e => `<tr data-e="${esc(e.id)}" style="cursor:pointer"><td>${esc(fmtDay(e.date))}<br><small class="muted">${esc(fmtTime(e.start))}</small></td><td><b>${esc(e.title)}</b></td><td>${esc(e.location)}</td><td>${regN(e)}${e.capacity > 0 ? ' / ' + e.capacity : ''}</td><td>${e.public ? chip('ok', 'On website') : chip('', 'Private')}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${EV.when === 'upcoming' ? 'No upcoming events. Create one to get started.' : 'No past events.'}</div>`;
+  },
+  bind() { $('#eWhen').value = EV.when; $('#eWhen').onchange = e => { EV.when = e.target.value; paint(); }; $('#eAdd').onclick = () => openEvent(null); $('#body').onclick = e => { const r = e.target.closest('[data-e]'); if (r) openEvent(r.dataset.e); }; }
+};
+
+/* ================= MESSAGES ================= */
+const MSG = { aud: 'active', subject: '', body: '' };
+function audiences() {
+  const o = [['active', 'Everyone (not inactive)'], ...Object.entries(STATUS).map(([k, v]) => ['status:' + k, 'Status: ' + v]), ['birthday', 'Birthdays this month']];
+  for (const g of [...S.groups.values()].sort((a, b) => a.name.localeCompare(b.name))) o.push(['group:' + g.id, 'Group: ' + g.name]);
+  for (const e of [...S.events.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30)) o.push(['event:' + e.id, 'Signed up: ' + e.title + ' (' + e.date + ')']);
+  for (const u of A.units().filter(x => !x.parentId).sort(A.byName)) o.push(['unit:' + u.id, 'Volunteers: ' + u.name]);
+  return o;
+}
+function recipients(aud) {
+  let r = [];
+  const fromM = m => ({ name: nameOf(m), email: m.email, phone: m.phone });
+  if (aud === 'active') r = active().map(fromM);
+  else if (aud.startsWith('status:')) r = people().filter(m => m.status === aud.slice(7)).map(fromM);
+  else if (aud === 'birthday') { const mo = parse(today()).getMonth() + 1; r = active().filter(m => bday(m)?.m === mo).map(fromM); }
+  else if (aud.startsWith('group:')) { const g = S.groups.get(aud.slice(6)); r = (g?.memberIds || []).map(id => S.members.get(id)).filter(Boolean).map(fromM); }
+  else if (aud.startsWith('event:')) { const e = S.events.get(aud.slice(6)); r = (e?.regs || []).map(x => ({ name: x.name, email: x.email, phone: x.phone })); }
+  else if (aud.startsWith('unit:')) { const ids = new Set(descIds(aud.slice(5))); r = [...S.people.values()].filter(p => (p.unitIds || []).some(u => ids.has(u))).map(p => ({ name: p.name, email: p.email, phone: p.phone })); }
+  const seen = new Set(); return r.filter(x => { const k = lc(x.email) || x.phone || x.name; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+const phoneClean = p => String(p || '').replace(/[^\d+]/g, '');
+function msgBody() {
+  const rc = recipients(MSG.aud), em = rc.filter(r => r.email), ph = rc.filter(r => phoneClean(r.phone));
+  const chunks = []; for (let i = 0; i < em.length; i += 40) chunks.push(em.slice(i, i + 40));
+  const enc = encodeURIComponent, subj = enc(MSG.subject), body = enc(MSG.body);
+  const mail = chunks.map((c, i) => `<a class="btn p" style="text-decoration:none" href="mailto:?bcc=${enc(c.map(x => x.email).join(','))}&subject=${subj}&body=${body}">Open in email app${chunks.length > 1 ? ` (part ${i + 1} of ${chunks.length})` : ''}</a>`).join(' ');
+  const sms = ph.length ? `<a class="btn" style="text-decoration:none" href="sms:${ph.map(x => phoneClean(x.phone)).join(',')}?&body=${body}">Open in text app</a>` : '';
+  return `<section class="panel"><div class="stats" style="margin:0 0 12px">${stat(rc.length, 'people')}${stat(em.length, 'have an email', true)}${stat(ph.length, 'have a phone number')}</div>
+   ${rc.length - em.length ? `<p class="muted" style="margin:0 0 12px">${rc.length - em.length} ${rc.length - em.length === 1 ? 'person has' : 'people have'} no email address.</p>` : ''}
+   <div class="bar">${mail || '<span class="muted">Nobody here has an email address.</span>'}${sms}</div>
+   <div class="bar" style="margin-top:10px"><button type="button" class="btn s" id="mCopyE" ${em.length ? '' : 'disabled'}>Copy email addresses</button><button type="button" class="btn s" id="mCopyP" ${ph.length ? '' : 'disabled'}>Copy phone numbers</button><button type="button" class="btn s" id="mCsv" ${rc.length ? '' : 'disabled'}>Download list (CSV)</button></div>
+   <p class="note2">Messages are sent from your own email and phone, so nothing is stored or sent by this website. Addresses go in the Bcc line so people cannot see each other.</p></section>`;
+}
+V.messages = {
+  shell() { return `<div class="top"><div><h1>Messages</h1><p>Write once, then send from your own email or phone.</p></div></div>
+   <section class="panel" style="margin-bottom:18px"><label>Send to<select id="msAud">${audiences().map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>
+   <label>Subject<input id="msSubj" maxlength="150" value="${esc(MSG.subject)}"></label><label>Message<textarea id="msBody" rows="7">${esc(MSG.body)}</textarea></label></section><div id="body"></div>`; },
+  body: msgBody,
+  bind() {
+    if (![...$('#msAud').options].some(o => o.value === MSG.aud)) MSG.aud = 'active';
+    $('#msAud').value = MSG.aud;
+    $('#msAud').onchange = e => { MSG.aud = e.target.value; paint(); };
+    $('#msSubj').oninput = e => { MSG.subject = e.target.value; paint(); };
+    $('#msBody').oninput = e => { MSG.body = e.target.value; paint(); };
+    $('#body').onclick = e => {
+      const rc = recipients(MSG.aud);
+      const cp = (txt, ok) => navigator.clipboard.writeText(txt).then(() => toast(ok), () => toast('Could not copy. Select and copy manually.'));
+      if (e.target.id === 'mCopyE') cp(rc.filter(r => r.email).map(r => r.email).join(', '), 'Email addresses copied.');
+      if (e.target.id === 'mCopyP') cp(rc.filter(r => phoneClean(r.phone)).map(r => phoneClean(r.phone)).join(', '), 'Phone numbers copied.');
+      if (e.target.id === 'mCsv') download('recipients.csv', csv([['Name', 'Email', 'Phone']].concat(rc.map(r => [r.name, r.email, r.phone]))));
+    };
+  }
+};
+}

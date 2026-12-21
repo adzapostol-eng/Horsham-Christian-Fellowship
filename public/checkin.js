@@ -19,7 +19,7 @@
       const status = s.state === 'in' ? `<p style="margin:8px 0 0;font-weight:700;color:#1b7a45">Checked in at ${esc(clock(s.inAt))}</p>` : s.state === 'out' ? `<p style="margin:8px 0 0;font-weight:700;color:#1b7a45">Done. In ${esc(clock(s.inAt))}, out ${esc(clock(s.outAt))}. Thank you!</p>` : '';
       const btn = s.state === 'none' ? `<button type="button" class="btn" data-a="in" data-s="${esc(s.slot)}" ${s.canAct ? '' : 'disabled'} style="width:100%;margin-top:12px;font-size:18px;padding:16px">Check in</button>${s.canAct ? '' : '<p class="note" style="margin:8px 0 0">Check-in opens an hour before your shift.</p>'}` : s.state === 'in' ? `<button type="button" class="btn" data-a="out" data-s="${esc(s.slot)}" style="width:100%;margin-top:12px;font-size:18px;padding:16px">Check out</button>` : '';
       return `<section class="gbox" style="margin-bottom:14px"><b style="font-size:19px">${esc(s.role)}</b><br><span class="note" style="display:inline">${esc(s.unit)}${s.unit ? ' · ' : ''}${esc(s.title)}</span><p style="margin:6px 0 0">${esc(hm(s.start))} – ${esc(hm(s.end))}</p>${status}${btn}</section>`;
-    }).join('') : '<div class="empty">You are not scheduled to serve today. Thank you for being part of the team!</div>';
+    }).join('') : (D.member ? '<div class="empty">Welcome! Show this QR code at the welcome desk and we will mark you present.</div>' : '<div class="empty">You are not scheduled to serve today. Thank you for being part of the team!</div>');
   }
   async function load() {
     try { D = await post('/api/checkin/view', { token }); $('#msg').textContent = ''; draw(); }

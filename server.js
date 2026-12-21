@@ -11,7 +11,7 @@ const checkin = require('./lib/checkin');
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
 const COOKIE = 'flock_sid';
-const ADMIN_COLS = new Set(['units', 'people', 'slots', 'settings']);
+const ADMIN_COLS = new Set(['units', 'people', 'slots', 'settings', 'members', 'families', 'groups', 'events', 'attendance']);
 
 /* ---------- small helpers ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -85,8 +85,18 @@ function publicSite() {
   return {
     site: { name: site.name, tagline: site.tagline, about: site.about, services: site.services, address: site.address, email: site.email, phone: site.phone },
     giving: giving.publicInfo(),
+    events: publicEvents(),
+    groups: docs.all('groups').filter(g => g.open && g.name).map(g => ({ id: g.id, name: g.name, description: g.description || '', day: g.day || '', time: g.time || '', place: g.place || '' })).sort((a, b) => a.name.localeCompare(b.name)),
     ministries: units.map(u => ({ id: u.id, name: u.name, kind: u.kind, parentId: map.has(u.parentId) ? u.parentId : null, description: u.description || '', color: unitColor(map, u.id) }))
   };
+}
+const regCount = e => (e.regs || []).reduce((n, r) => n + (Number(r.n) || 1), 0);
+function publicEvents() {
+  const t = localDate();
+  return docs.all('events').filter(e => e.public && e.title && e.date >= t).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 40).map(e => ({
+    id: e.id, title: e.title, date: e.date, start: e.start || '', end: e.end || '', location: e.location || '', description: e.description || '',
+    register: !!e.reg, spots: e.capacity > 0 ? Math.max(0, e.capacity - regCount(e)) : null
+  }));
 }
 function publicOpportunities() {
   const units = new Map(docs.all('units').map(u => [u.id, u]));
@@ -124,6 +134,43 @@ async function api(req, res, url) {
     const b = await readJson(req, 2000);
     if (p === '/api/checkin/view') return send(res, 200, checkin.view(clean(b.token, 60)));
     return send(res, 200, checkin.selfAct(clean(b.token, 60), clean(b.slot, 60), clean(b.action, 10)));
+  }
+  if (p === '/api/public/event-register' && m === 'POST') {
+    if (limited('pub:' + ip(req), 15, 6e5)) return send(res, 429, { error: 'Too many requests from here. Please try again later.' });
+    const b = await readJson(req, 5000);
+    if (b.website) return send(res, 200, { ok: true });
+    const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 40), n = Math.min(10, Math.max(1, parseInt(b.guests, 10) || 1));
+    if (!name || !emailOk(email)) return send(res, 400, { error: 'Please give your name and a valid email address.' });
+    const out = docs.tx(() => {
+      const ev = docs.get('events', clean(b.eventId, 80));
+      if (!ev || !ev.public || !ev.reg || ev.date < localDate()) return { error: 'Sign-up for this event is not open.' };
+      if ((ev.regs || []).some(r => (r.email || '').toLowerCase() === email.toLowerCase())) return { error: 'This email address is already signed up.' };
+      if (ev.capacity > 0 && regCount(ev) + n > ev.capacity) return { error: ev.capacity - regCount(ev) > 0 ? `Only ${ev.capacity - regCount(ev)} spot${ev.capacity - regCount(ev) === 1 ? '' : 's'} left.` : 'Sorry, this event is full.' };
+      ev.regs = [...(ev.regs || []), { id: uid('r'), name, email, phone, n, at: new Date().toISOString(), web: true }].slice(-2000);
+      docs.put('events', ev);
+      return { ev };
+    });
+    if (out.error) return send(res, 409, { error: out.error });
+    broadcast([{ col: 'events', id: out.ev.id, data: out.ev }], 'web-event');
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/public/group-join' && m === 'POST') {
+    if (limited('pub:' + ip(req), 15, 6e5)) return send(res, 429, { error: 'Too many requests from here. Please try again later.' });
+    const b = await readJson(req, 5000);
+    if (b.website) return send(res, 200, { ok: true });
+    const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 40), message = clean(b.message, 500);
+    if (!name || !emailOk(email)) return send(res, 400, { error: 'Please give your name and a valid email address.' });
+    const out = docs.tx(() => {
+      const g = docs.get('groups', clean(b.groupId, 80));
+      if (!g || !g.open) return { error: 'This group is not taking sign-ups.' };
+      if ((g.requests || []).some(r => r.email.toLowerCase() === email.toLowerCase())) return { ok: true };
+      g.requests = [...(g.requests || []), { id: uid('q'), name, email, phone, message, at: new Date().toISOString() }].slice(-100);
+      docs.put('groups', g);
+      return { g };
+    });
+    if (out.error) return send(res, 409, { error: out.error });
+    if (out.g) broadcast([{ col: 'groups', id: out.g.id, data: out.g }], 'web-group');
+    return send(res, 200, { ok: true });
   }
   if (p === '/api/public/signup' && m === 'POST') {
     if (limited('pub:' + ip(req), 15, 6e5)) return send(res, 429, { error: 'Too many sign-ups from here. Please try again later.' });
@@ -204,7 +251,7 @@ async function api(req, res, url) {
   if (m !== 'GET' && req.headers['x-requested-with'] !== 'flock') return send(res, 403, { error: 'Bad request origin.' });
 
   if (p === '/api/admin/data' && m === 'GET') {
-    return send(res, 200, { units: docs.all('units'), people: docs.all('people'), slots: docs.all('slots'), site: docs.site(), me });
+    return send(res, 200, { units: docs.all('units'), people: docs.all('people'), slots: docs.all('slots'), members: docs.all('members'), families: docs.all('families'), groups: docs.all('groups'), events: docs.all('events'), attendance: docs.all('attendance'), site: docs.site(), me });
   }
   if (p === '/api/admin/giving' && m === 'GET') {
     const days = Math.min(365, Math.max(7, parseInt(url.searchParams.get('days'), 10) || 90));
@@ -231,7 +278,23 @@ async function api(req, res, url) {
     const t = String(b.token || '').trim().split('/').pop().split(/[?#]/)[0];
     return send(res, 200, checkin.scan(t));
   }
-  if (p === '/api/admin/checkin/badges' && m === 'GET') return send(res, 200, { badges: checkin.badges() });
+  if (p === '/api/admin/checkin/badges' && m === 'GET') return send(res, 200, { badges: checkin.badges(url.searchParams.get('kind')) });
+  if (p === '/api/admin/attend/scan' && m === 'POST') {
+    const b = await readJson(req, 2000);
+    const t = String(b.token || '').trim().split('/').pop().split(/[?#]/)[0];
+    const mem = checkin.memberByToken(t);
+    if (!mem) return send(res, 404, { error: 'That QR code is not recognised. It may have been replaced.' });
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : localDate(), service = clean(b.service, 80) || 'Sunday service';
+    const id = 'a-' + date + '-' + service.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const rec = docs.tx(() => {
+      const r = docs.get('attendance', id) || { id, date, service, present: [] };
+      const already = r.present.includes(mem.id);
+      if (!already) { r.present = [...r.present, mem.id]; docs.put('attendance', r); }
+      return { r, already };
+    });
+    if (!rec.already) broadcast([{ col: 'attendance', id, data: rec.r }], 'server');
+    return send(res, 200, { name: mem.name, already: rec.already });
+  }
   if (p === '/api/admin/checkin/reset' && m === 'POST') {
     const b = await readJson(req, 2000);
     return send(res, 200, { token: checkin.resetToken(clean(b.person, 60)) });
@@ -293,7 +356,7 @@ async function api(req, res, url) {
   return send(res, 404, { error: 'Not found' });
 }
 
-const PAGES = { '/': 'public/index.html', '/serve': 'public/serve.html', '/give': 'public/give.html', '/ministries': 'public/ministries.html', '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/login': 'admin/login.html' };
+const PAGES = { '/': 'public/index.html', '/serve': 'public/serve.html', '/give': 'public/give.html', '/ministries': 'public/ministries.html', '/events': 'public/events.html', '/groups': 'public/groups.html', '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/login': 'admin/login.html' };
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');

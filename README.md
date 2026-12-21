@@ -76,6 +76,18 @@ The public site has a **Give** page, and the admin has a **Giving** page. Nothin
 
 Receipts and tax statements for donors are the church's responsibility; check your local rules.
 
+## Church management
+
+Besides the website and volunteer scheduling, the admin includes the basics of a church management system. Everything is stored in your own database file.
+
+- **People:** a directory of members, regular attenders, visitors and children, with households, birthdays (and an upcoming-birthdays list), tags, private notes, search and filters, CSV export, and "Import volunteers" to copy your existing volunteer list in. A person can also be added to the volunteer list.
+- **Attendance:** pick a date and a service (edit the list of services as you like), then mark people present by name, by scanning their QR badge, or add a first-time visitor on the spot. Shows totals, visitors, a 12-week chart, and members who have not been seen for 4 weeks. Print badges under **Check-in → Print QR badges**, choosing "Everyone in the directory".
+- **Groups:** small groups and classes with a leader, meeting day, time and place, and members. A group can be shown on the public **Groups** page, where visitors send a request to join; you approve it in the admin and they are added to the directory.
+- **Events:** create events with a capacity. Public events appear on the **Events** page with online sign-up (spaces are counted, duplicates and over-capacity are refused). The admin sees sign-ups live, ticks who came, and exports the list.
+- **Messages:** pick an audience (everyone, a status, a group, an event's sign-ups, volunteers of a ministry, this month's birthdays), write a message, then open it in your own email or text app with everyone in Bcc, or copy the addresses and numbers. This site does not send email or texts itself.
+
+Public pages never show people's names or contact details. Sign-up forms have a spam trap and are rate limited.
+
 ## Check-in and check-out
 
 Every volunteer gets a personal QR code. Under **Check-in → Print QR badges**, print the cards and hand them out (a lost card can be replaced with "New code", which stops the old one working).

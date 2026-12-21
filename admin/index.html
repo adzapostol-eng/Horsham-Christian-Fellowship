@@ -218,7 +218,9 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
 .ciRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line,#eee)}
 #ciRes{margin:12px 0 0;padding:12px 14px;border-radius:12px;font-weight:700}
 #ciRes.ok{background:#e3f4ea;color:#14633a}#ciRes.bad{background:#fde7e5;color:#a02018}
-#ciVid{width:100%;max-width:420px;border-radius:12px;margin-top:12px;background:#000}
+#atRes.ok{background:#e3f4ea;color:#14633a}#atRes.bad{background:#fde7e5;color:#a02018}
+.gridc{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}.gcard{text-align:left;cursor:pointer;font:inherit;color:inherit;display:block;width:100%}
+#ciVid,#atVid{width:100%;max-width:420px;border-radius:12px;margin-top:12px;background:#000}
 </style>
 </head>
 <body>
@@ -230,6 +232,11 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
   </div>
   <nav id="nav">
     <a href="#today" data-v="today"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today</a>
+    <a href="#members" data-v="members"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 14.5c2.6 0 4.5 1.5 5.2 4.5"/></svg>People</a>
+    <a href="#attendance" data-v="attendance"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l4 4 10-10"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>Attendance</a>
+    <a href="#groups" data-v="groups"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/></svg>Groups</a>
+    <a href="#events" data-v="events"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 14v4M10 16h4"/></svg>Events</a>
+    <a href="#messages" data-v="messages"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Messages</a>
     <a href="#schedule" data-v="schedule"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Schedule</a>
     <a href="#ministries" data-v="ministries"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>Ministries</a>
     <a href="#volunteers" data-v="volunteers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M17 14.5c2.4 0 4 1.5 4.6 4"/></svg>Volunteers</a>
@@ -251,5 +258,6 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
 <script src="/admin/qrcode.js"></script>
 <script src="/admin/sample.js"></script>
 <script src="/admin/app.js"></script>
+<script src="/admin/church.js"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@ const refSource = () => {
 };
 const track = type => { try { fetch('/api/public/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, type, ref: refSource() }), keepalive: true }).catch(() => {}); } catch {} };
 
-let SITE = {}, MINS = [], OPS = [], GIV = { mode: 'none' };
+let SITE = {}, MINS = [], OPS = [], GIV = { mode: 'none' }, EVS = [], GRS = [];
 const byId = id => MINS.find(m => m.id === id);
 const kids = id => MINS.filter(m => (m.parentId || null) === (id || null)).sort((a, b) => a.name.localeCompare(b.name));
 const desc = id => [id, ...kids(id).flatMap(k => desc(k.id))];
@@ -26,10 +26,10 @@ const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean
 
 /* ---------- chrome ---------- */
 function chrome() {
-  const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit']];
+  const links = [['/', 'Home', 'home'], ['/ministries', 'Ministries', 'ministries'], ['/serve', 'Serve', 'serve'], ...(EVS.length ? [['/events', 'Events', 'events']] : []), ...(GRS.length ? [['/groups', 'Groups', 'groups']] : []), ...(GIV.mode !== 'none' ? [['/give', 'Give', 'give']] : []), ['/#visit', 'Plan a visit', 'visit']];
   $('#hd').innerHTML = `<div class="wrap"><a class="logo" href="/">${LOGO}<span>${esc(SITE.name)}</span></a><nav aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}" class="${k === page ? 'on' : ''} ${k === (GIV.mode !== 'none' ? 'give' : 'serve') ? 'cta' : ''}">${t}</a>`).join('')}</nav></div>`;
   const contact = [SITE.address && esc(SITE.address).replace(/\n/g, ', '), SITE.email && `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`, SITE.phone && `<a href="tel:${esc(SITE.phone.replace(/[^\d+]/g, ''))}">${esc(SITE.phone)}</a>`].filter(Boolean);
-  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
+  $('#ft').innerHTML = `<div class="wrap"><div><b>${esc(SITE.name)}</b><br>${contact.join('<br>') || esc(SITE.tagline)}</div><div><a href="/ministries">Ministries</a> · <a href="/serve">Serve</a> · ${EVS.length ? '<a href="/events">Events</a> · ' : ''}${GRS.length ? '<a href="/groups">Groups</a> · ' : ''}${GIV.mode !== 'none' ? '<a href="/give">Give</a> · ' : ''}<a href="/#visit">Plan a visit</a><br><a href="/admin">Staff sign in</a><br><small>We count visits anonymously, with no cookies.</small></div></div>`;
 }
 
 /* ---------- shared pieces ---------- */
@@ -127,13 +127,35 @@ R.give = () => {
   const lead = GIV.mode === 'bank' ? 'Thank you for supporting our church family. You can give by bank:' : 'Thank you for supporting our church family. You can give in person:';
   box.innerHTML = `<p style="margin-top:0">${esc(GIV.note || lead)}</p>${GIV.info ? `<div class="gbox" style="white-space:pre-wrap;line-height:1.7">${esc(GIV.info)}</div>` : ''}${GIV.mode === 'bank' && /^https:\/\//.test(GIV.bankLink || '') ? `<p><a class="btn" href="${esc(GIV.bankLink)}" rel="noopener">${esc(GIV.bankLabel || 'Give through my bank')}</a></p>` : ''}`;
 };
+R.events = () => {
+  $('#evList').innerHTML = EVS.length ? EVS.map(e => { const d = parse(e.date); return `<article class="op"><div class="cal"><small>${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</small><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</small></div><div><h3>${esc(e.title)}</h3><div class="meta">${esc(fmtTime(e.start))}${e.end ? '–' + esc(fmtTime(e.end)) : ''}${e.location ? ' · ' + esc(e.location) : ''}</div>${e.description ? `<p style="margin:0 0 10px;white-space:pre-wrap">${esc(e.description)}</p>` : ''}<div class="row">${e.register ? (e.spots === 0 ? '<span class="spots">Full</span>' : `<span class="spots">${e.spots === null ? 'Open to all' : e.spots + ' spot' + (e.spots === 1 ? '' : 's') + ' left'}</span><button type="button" class="btn s" data-reg="${esc(e.id)}">Sign up</button>`) : '<span class="spots">Just turn up</span>'}</div></div></article>`; }).join('') : '<div class="empty">No events are planned right now. Please check back soon.</div>';
+};
+R.groups = () => {
+  $('#grList').innerHTML = GRS.length ? GRS.map(g => `<article class="op" style="grid-template-columns:1fr"><div><h3>${esc(g.name)}</h3><div class="meta">${esc([g.day, g.time && fmtTime(g.time), g.place].filter(Boolean).join(' · '))}</div>${g.description ? `<p style="margin:0 0 10px;white-space:pre-wrap">${esc(g.description)}</p>` : ''}<div class="row"><span></span><button type="button" class="btn s" data-grp="${esc(g.id)}">Ask to join</button></div></div></article>`).join('') : '<div class="empty">No groups are open for sign-up right now.</div>';
+};
+function simpleForm(title, summary, extra, button, path, extraBody, okText) {
+  dlg.innerHTML = `<form><div class="dh"><h2 style="font-size:28px">${esc(title)}</h2><button type="button" class="x" data-x aria-label="Close">✕</button></div><div class="summary">${summary}</div>${personFields}${extra}<p class="msg bad" role="alert"></p><button type="submit" class="btn">${esc(button)}</button></form>`;
+  const f = dlg.querySelector('form');
+  f.onsubmit = async e => {
+    e.preventDefault(); const b = f.querySelector('[type=submit]'); b.disabled = true;
+    try { await post(path, { ...Object.fromEntries(new FormData(f)), ...extraBody }); dlg.innerHTML = `<form>${doneView('Thank you!', okText)}</form>`; }
+    catch (err) { f.querySelector('.msg').textContent = err.message; b.disabled = false; }
+  };
+  dlg.showModal();
+}
+document.addEventListener('click', e => {
+  const r = e.target.closest('[data-reg]');
+  if (r) { const ev = EVS.find(x => x.id === r.dataset.reg); if (ev) simpleForm('Sign up', `<b>${esc(ev.title)}</b><small>${esc(fmtDay(ev.date))}${ev.start ? ', ' + esc(fmtTime(ev.start)) : ''}</small>`, '<label>How many people? <span class="note" style="display:inline">including you</span><input type="number" name="guests" min="1" max="10" value="1"></label>', 'Save my place', '/api/public/event-register', { eventId: ev.id }, `You're signed up for ${ev.title}. See you there!`); }
+  const g = e.target.closest('[data-grp]');
+  if (g) { const gr = GRS.find(x => x.id === g.dataset.grp); if (gr) simpleForm('Ask to join', `<b>${esc(gr.name)}</b>`, '<label>Anything we should know? <span class="note" style="display:inline">optional</span><textarea name="message" maxlength="500"></textarea></label>', 'Send request', '/api/public/group-join', { groupId: gr.id }, `Thanks! A group leader will be in touch about ${gr.name}.`); }
+});
 R.notfound = () => {};
 
 async function refreshOps() { try { OPS = await (await fetch('/api/public/opportunities')).json(); R[page]?.(); } catch {} }
 (async () => {
   try {
     const [s, o] = await Promise.all([fetch('/api/public/site').then(r => r.json()), fetch('/api/public/opportunities').then(r => r.json())]);
-    SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV;
+    SITE = s.site; MINS = s.ministries; OPS = o; GIV = s.giving || GIV; EVS = s.events || []; GRS = s.groups || [];
     document.title = (document.body.dataset.title ? document.body.dataset.title + ' · ' : '') + SITE.name;
     chrome(); R[page]?.();
     if (page !== 'notfound') track();
